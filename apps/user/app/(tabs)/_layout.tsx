@@ -37,6 +37,12 @@ export default function TabLayout() {
                     title: 'Profile',
                 }}
             />
+            <Tabs.Screen
+                name="index"
+                options={{
+                    href: null,
+                }}
+            />
         </Tabs>
     );
 }

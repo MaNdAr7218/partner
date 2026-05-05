@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
-import { Animated, Dimensions, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Dimensions, Image, StyleSheet, Text, TouchableOpacity, View, Alert } from 'react-native';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { GradientCard } from '../../components/GradientCard';
 import { ScreenContainer } from '../../components/ScreenContainer';
@@ -61,27 +61,37 @@ export default function HomeScreen() {
     const firstName = user?.name ? user.name.split(' ')[0] : 'User';
     const addressText = defaultAddress?.address || 'Set your location';
 
+    const handleNotificationPress = async () => {
+        Alert.alert(
+            'Notifications',
+            'Push notification permissions require a custom development build in Expo SDK 55. Would you like to view your notifications anyway?',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'View Notifications', onPress: () => router.push('/notification' as any) }
+            ]
+        );
+    };
+
     return (
         <ScreenContainer scrollable contentContainerStyle={styles.container}>
-            {/* ── Top Bar: Logo + Notification ── */}
+            {/* ── Top Bar: Address + Notification ── */}
             <View style={styles.topBar}>
-                <Image source={require('../../assets/images/kabadi_man_logo.jpg')} style={styles.logo} resizeMode="contain" />
-                <TouchableOpacity style={styles.notifBtn} onPress={() => router.push('/notification' as any)} activeOpacity={0.7}>
+                <TouchableOpacity style={styles.headerAddress} onPress={() => router.push('/profile/addresses' as any)} activeOpacity={0.7}>
+                    <View style={styles.addressIconWrap}>
+                        <Ionicons name="location" size={16} color={theme.colors.primary} />
+                    </View>
+                    <View style={styles.headerAddressTextWrap}>
+                        <Text style={styles.headerAddressLabel}>Your Location</Text>
+                        <View style={styles.addressChange}>
+                            <Text style={styles.addressText} numberOfLines={1}>{addressText}</Text>
+                            <Ionicons name="chevron-down" size={14} color={theme.colors.primary} />
+                        </View>
+                    </View>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.notifBtn} onPress={handleNotificationPress} activeOpacity={0.7}>
                     <Ionicons name="notifications-outline" size={22} color={theme.colors.primary} />
                 </TouchableOpacity>
             </View>
-
-            {/* ── Address Bar (Highlighted) ── */}
-            <TouchableOpacity style={styles.addressBar} onPress={() => router.push('/profile/addresses' as any)} activeOpacity={0.7}>
-                <View style={styles.addressIconWrap}>
-                    <Ionicons name="location" size={16} color={theme.colors.primary} />
-                </View>
-                <Text style={styles.addressText} numberOfLines={1}>{addressText}</Text>
-                <View style={styles.addressChange}>
-                    <Text style={styles.addressChangeText}>Change</Text>
-                    <Ionicons name="chevron-down" size={14} color={theme.colors.primary} />
-                </View>
-            </TouchableOpacity>
 
             {/* ── Greeting ── */}
             <Animated.View style={[styles.greetingSection, { opacity: fadeIn }]}>
@@ -201,8 +211,11 @@ export default function HomeScreen() {
 
             {/* ── Bottom Branding ── */}
             <View style={styles.brandingSection}>
-                <Text style={styles.brandingTitle}>India's No. 1 Scrap{'\n'}Collection App</Text>
-                <Text style={styles.brandingName}>kabadiman<Text style={styles.brandingDot}>®</Text></Text>
+                <Image source={require('../../assets/images/kabadi_man_logo.jpg')} style={styles.brandingLogo} resizeMode="contain" />
+                <View style={styles.brandingRight}>
+                    <Text style={styles.brandingTitle}>India's No. 1 Scrap{'\n'}Collection App</Text>
+                    <Text style={styles.brandingName}>kabadiman<Text style={styles.brandingDot}>®</Text></Text>
+                </View>
             </View>
 
             <View style={{ height: theme.layout.tabBarHeight + theme.layout.tabBarMargin + 20 }} />
@@ -214,16 +227,16 @@ const styles = StyleSheet.create({
     container: { padding: 0, backgroundColor: '#FAFAFA' },
 
     // Top Bar
-    topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 52, paddingBottom: 8 },
-    logo: { width: 44, height: 44, borderRadius: 12 },
-    notifBtn: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#E8F5E9', alignItems: 'center', justifyContent: 'center' },
+    topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 52, paddingBottom: 16 },
+    notifBtn: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#E8F5E9', alignItems: 'center', justifyContent: 'center', marginLeft: 12 },
 
-    // Address bar
-    addressBar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginBottom: 16, backgroundColor: '#F0FAF0', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: '#D4EDDA', gap: 8 },
-    addressIconWrap: { width: 28, height: 28, borderRadius: 8, backgroundColor: '#D4EDDA', alignItems: 'center', justifyContent: 'center' },
-    addressText: { fontSize: 13, color: '#333', flex: 1, fontWeight: '600' },
-    addressChange: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-    addressChangeText: { fontSize: 11, fontWeight: '600', color: theme.colors.primary },
+    // Address bar (Header)
+    headerAddress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+    addressIconWrap: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#E8F5E9', alignItems: 'center', justifyContent: 'center' },
+    headerAddressTextWrap: { flex: 1, justifyContent: 'center' },
+    headerAddressLabel: { fontSize: 11, color: '#888', fontWeight: '500', marginBottom: 2 },
+    addressChange: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    addressText: { fontSize: 14, color: '#111', fontWeight: '700', flexShrink: 1 },
 
     // Greeting
     greetingSection: { paddingHorizontal: 20, marginBottom: 20 },
@@ -292,8 +305,10 @@ const styles = StyleSheet.create({
     kabadImage: { width: 70, height: 70, alignSelf: 'flex-end', marginTop: -10 },
 
     // Branding
-    brandingSection: { paddingHorizontal: 20, marginTop: 32, marginBottom: 10 },
+    brandingSection: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: 32, marginBottom: 10, gap: 16 },
+    brandingRight: { flex: 1 },
     brandingTitle: { fontSize: 30, fontWeight: '800', color: '#111', lineHeight: 38, letterSpacing: -0.5 },
     brandingName: { fontSize: 24, fontWeight: '800', color: theme.colors.primary, marginTop: 8 },
     brandingDot: { fontSize: 16 },
+    brandingLogo: { width: 80, height: 80, borderRadius: 20 },
 });

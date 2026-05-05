@@ -41,6 +41,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
 
     // Filter out hidden tabs (like 'index')
     const visibleRoutes = state.routes.filter(route => {
+        if (route.name === 'index') return false;
         const { options } = descriptors[route.key];
         return (options as any).href !== null;
     });
