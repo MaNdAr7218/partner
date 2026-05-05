@@ -44,6 +44,22 @@ export default function PartnerProfilePage({ params }: { params: Promise<{ id: s
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-partners'] }),
   })
 
+  const approveMutation = useMutation({
+    mutationFn: () => partnersAPI.approvePartner(partnerId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-partners'] })
+      alert("Partner approved successfully!")
+    },
+  })
+
+  const rejectMutation = useMutation({
+    mutationFn: () => partnersAPI.rejectPartner(partnerId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-partners'] })
+      alert("Partner application rejected.")
+    },
+  })
+
   if (loadingPartner) {
     return (
       <div className="flex items-center justify-center h-64 text-gray-500 bg-gray-50 min-h-screen">
@@ -134,6 +150,25 @@ export default function PartnerProfilePage({ params }: { params: Promise<{ id: s
           <Button variant="outline" className="bg-white shrink-0" onClick={exportCSV}>
             <Download className="h-4 w-4 mr-2" /> Export CSV
           </Button>
+          {partner.status !== 'approved' && (
+            <>
+              <Button 
+                className="bg-green-600 hover:bg-green-700 text-white shrink-0"
+                onClick={() => { if(confirm("Approve this partner?")) approveMutation.mutate() }}
+                disabled={approveMutation.isPending}
+              >
+                <CheckCircle2 className="h-4 w-4 mr-2" /> Approve Partner
+              </Button>
+              <Button 
+                variant="destructive" 
+                className="shrink-0"
+                onClick={() => { if(confirm("Reject this partner application?")) rejectMutation.mutate() }}
+                disabled={rejectMutation.isPending}
+              >
+                <XCircle className="h-4 w-4 mr-2" /> Reject
+              </Button>
+            </>
+          )}
         </div>
       </div>
 

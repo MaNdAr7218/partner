@@ -42,8 +42,8 @@ export default function VerifyOtp() {
         console.log("Profile verification response status:", profileRes.status);
         
         if (profileRes.status === 404 || !profileRes.ok) {
-           console.log("Profile incomplete or not found, redirecting to Complete Profile.");
-           router.replace("/upload-docs"); // Navigates to CompleteProfile screen (e.g. upload-docs)
+           console.log("Profile incomplete or not found, redirecting to Onboarding.");
+           router.replace("/onboarding"); 
            return;
         }
 
@@ -52,20 +52,19 @@ export default function VerifyOtp() {
 
         // Based on user requirements: If profile is incomplete OR status is not "approved":
         if (profileData.status !== "approved" || profileData.is_incomplete) {
-          console.log("Partner status is not approved or incomplete. Routing to Profile Completion/Waiting.");
-          // Use previous logic mapping or go directly to Complete Profile
+          console.log("Partner status is not approved or incomplete. Routing to Onboarding/Waiting.");
           if (profileData.status === "unverified" || profileData.status === "pending") {
-              router.replace(profileData.status === "pending" ? "/waiting" : "/upload-docs");
+              router.replace(profileData.status === "pending" ? "/waiting" : "/onboarding");
           } else {
-              router.replace("/upload-docs"); 
+              router.replace("/onboarding"); 
           }
         } else {
           console.log("Profile complete and approved! Navigating to Dashboard.");
           router.replace("/(tabs)"); // Navigate to PartnerDashboard
         }
       } catch (profileErr) {
-        console.error("Error fetching partner profile. Safely routing to upload-docs:", profileErr);
-        router.replace("/upload-docs");
+        console.error("Error fetching partner profile. Safely routing to onboarding:", profileErr);
+        router.replace("/onboarding");
       }
     } finally {
       setIsLoading(false);

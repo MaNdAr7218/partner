@@ -14,6 +14,7 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { partnerService } from "../../services/partnerService";
 import { authStorage } from "../../services/authStorage";
+import { Platform } from "react-native";
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -43,17 +44,29 @@ export default function ProfileScreen() {
   }, [loadProfile]);
 
   const handleLogout = () => {
-    Alert.alert("Logout", "Are you sure you want to logout?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Logout",
-        style: "destructive",
-        onPress: async () => {
-          await authStorage.clearTokens();
-          router.replace("/login");
+    const performLogout = async () => {
+      await authStorage.clearTokens();
+      if (Platform.OS === 'web') {
+        window.location.href = '/login';
+      } else {
+        router.replace("/login" as any);
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      if (window.confirm("Are you sure you want to logout?")) {
+        performLogout();
+      }
+    } else {
+      Alert.alert("Logout", "Are you sure you want to logout?", [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Logout",
+          style: "destructive",
+          onPress: performLogout,
         },
-      },
-    ]);
+      ]);
+    }
   };
 
   if (loading) {

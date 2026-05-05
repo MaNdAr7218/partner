@@ -64,6 +64,14 @@ export default function PartnersPage() {
     },
   })
 
+  const approveMutation = useMutation({
+    mutationFn: (id: number) => partnersAPI.approvePartner(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-partners'] })
+      alert("Partner approved successfully!")
+    },
+  })
+
   // Mock add partner submission
   const handleAddPartner = (e: React.FormEvent) => {
     e.preventDefault()
@@ -306,6 +314,14 @@ export default function PartnersPage() {
                         </DropdownMenuItem>
                         <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => alert("Edit Modal: Feature coming soon")}><Edit className="h-4 w-4 text-gray-500" /> Edit</DropdownMenuItem>
                         <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => alert("Notification Modal: Feature coming soon")}><Bell className="h-4 w-4 text-gray-500" /> Send Notification</DropdownMenuItem>
+                        {p.status !== 'approved' && (
+                          <DropdownMenuItem 
+                            className="cursor-pointer gap-2 text-green-600 focus:text-green-600 font-semibold" 
+                            onClick={() => { if(confirm(`Approve ${p.name}?`)) approveMutation.mutate(p.id) }}
+                          >
+                            <CheckCircle2 className="h-4 w-4" /> Approve Partner
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem 
                           className="cursor-pointer gap-2" 

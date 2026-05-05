@@ -93,4 +93,42 @@ export const partnerService = {
       throw error;
     }
   },
+
+  // Upload documents
+  async uploadDocuments(formData: FormData) {
+    try {
+      return await apiClient('/api/partners/documents/upload/', {
+        method: 'POST',
+        body: formData,
+      });
+    } catch (error) {
+      console.error("ERROR uploading documents:", error);
+      throw error;
+    }
+  },
+
+  // Final submit docs
+  async submitDocs(formData: FormData) {
+    try {
+      return await apiClient('/api/partners/submit-docs/', {
+        method: 'POST',
+        body: formData,
+      });
+    } catch (error) {
+      console.error("ERROR submitting docs:", error);
+      throw error;
+    }
+  },
+
+  // Toggle online/offline
+  async toggleAvailability(partnerId: number = 0) {
+    try {
+      return await apiClient(`/api/partners/${partnerId}/toggle/`, {
+        method: 'POST',
+      });
+    } catch (error) {
+      console.error("ERROR toggling availability:", error);
+      throw error;
+    }
+  },
 };

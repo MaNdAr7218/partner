@@ -32,7 +32,7 @@ export default function RootLayout() {
           const status = profile.status;
           
           if (status === 'unverified') {
-            router.replace('/upload-docs' as any);
+            router.replace('/onboarding' as any);
           } else if (status === 'pending') {
             router.replace('/waiting' as any);
           }

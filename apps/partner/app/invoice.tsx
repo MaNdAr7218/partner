@@ -1,10 +1,12 @@
-import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { getPartnerOrderById } from "../services/orderService";
 import { Colors } from "../constants/theme";
+import { useRouter } from "expo-router";
 
 export default function Invoice() {
+  const router = useRouter();
   const { orderId } = useLocalSearchParams();
   const [order, setOrder] = useState<any>(null);
 
@@ -53,6 +55,13 @@ export default function Invoice() {
            <Text style={{color: Colors.light.primary, fontWeight: "600"}}>₹{order.commission}</Text>
         </View>
       </View>
+
+      <TouchableOpacity 
+        style={styles.doneBtn} 
+        onPress={() => router.replace("/(tabs)")}
+      >
+        <Text style={styles.doneBtnText}>Return to Dashboard</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -64,5 +73,17 @@ const styles = StyleSheet.create({
   card: { backgroundColor: "#fff", padding: 16, borderRadius: 12 },
   bold: { fontWeight: "700", fontSize: 16 },
   row: { flexDirection: "row", justifyContent: "space-between", marginVertical: 4 },
-  divider: { height: 1, backgroundColor: "#eee", marginVertical: 12 }
+  divider: { height: 1, backgroundColor: "#eee", marginVertical: 12 },
+  doneBtn: {
+    backgroundColor: Colors.light.primary,
+    padding: 16,
+    borderRadius: 12,
+    alignItems: "center",
+    marginTop: 20,
+  },
+  doneBtnText: {
+    color: "#fff",
+    fontWeight: "700",
+    fontSize: 16,
+  },
 });

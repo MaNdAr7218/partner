@@ -52,9 +52,14 @@ export default function VehicleDetailsScreen() {
     setSaving(true);
     try {
       await partnerService.updateVehicle(form);
-      Alert.alert("Success", "Vehicle details updated", [
-        { text: "OK", onPress: () => router.back() },
-      ]);
+      if (Platform.OS === 'web') {
+        window.alert("Vehicle details updated");
+        router.push("/godown-details");
+      } else {
+        Alert.alert("Success", "Vehicle details updated", [
+          { text: "Continue", onPress: () => router.push("/godown-details") },
+        ]);
+      }
     } catch (error) {
       Alert.alert("Error", "Failed to update vehicle details");
     } finally {

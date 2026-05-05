@@ -25,7 +25,6 @@ import {
   ExternalLink,
   ShieldCheck,
   Wallet,
-  Popover,
 } from 'lucide-react'
 
 // Create a singleton QueryClient
@@ -59,17 +58,25 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuthStore()
   const pathname = usePathname()
   const router = useRouter()
+  const [isClient, setIsClient] = React.useState(false)
 
-  useEffect(() => {
-    if (!isAuthenticated && !PUBLIC_PATHS.includes(pathname)) {
+  React.useEffect(() => {
+    setIsClient(true)
+  }, [])
+
+  const currentPath = pathname?.replace(/\/$/, '') || '/'
+  const isPublic = PUBLIC_PATHS.includes(currentPath)
+
+  React.useEffect(() => {
+    if (isClient && !isAuthenticated && !isPublic) {
       router.replace('/login')
     }
-  }, [isAuthenticated, pathname, router])
+  }, [isClient, isAuthenticated, isPublic, router])
 
-  // Render login page even if not authenticated
-  if (PUBLIC_PATHS.includes(pathname)) return <>{children}</>
+  // On server, or before hydration, just show a shell
+  if (!isClient) return <div className="min-h-screen bg-kabadi-900" />
 
-  // Don't flash protected content before redirect
+  if (isPublic) return <>{children}</>
   if (!isAuthenticated) return null
 
   return <>{children}</>
@@ -311,16 +318,32 @@ function SidebarAndHeader({ children }: { children: React.ReactNode }) {
 
 export default function GlobalLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const isPublicPath = PUBLIC_PATHS.includes(pathname)
+  const [mounted, setMounted] = React.useState(false)
+
+  React.useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  const currentPath = pathname?.replace(/\/$/, '') || '/'
+  const isPublicPath = PUBLIC_PATHS.includes(currentPath)
+
+  // If not mounted yet, show a completely transparent shell to avoid hydration mismatch
+  if (!mounted) return <div className="opacity-0" />
+
+  if (isPublicPath) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <div className="relative z-[9999] pointer-events-auto">
+          {children}
+        </div>
+      </QueryClientProvider>
+    )
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
       <AuthGuard>
-        {isPublicPath ? (
-          children
-        ) : (
-          <SidebarAndHeader>{children}</SidebarAndHeader>
-        )}
+        <SidebarAndHeader>{children}</SidebarAndHeader>
       </AuthGuard>
     </QueryClientProvider>
   )

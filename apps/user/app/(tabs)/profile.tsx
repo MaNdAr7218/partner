@@ -36,7 +36,11 @@ export default function ProfileScreen() {
 
     const handleLogout = () => {
         logout();
-        router.replace('/(auth)' as any);
+        if (Platform.OS === 'web') {
+            window.location.href = '/(auth)';
+        } else {
+            router.replace('/(auth)' as any);
+        }
     };
 
     const renderRow = (icon: string, label: string, onPress?: () => void, rightContent?: React.ReactNode, isLast = false) => (

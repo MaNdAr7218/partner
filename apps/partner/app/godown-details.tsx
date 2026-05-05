@@ -42,9 +42,19 @@ export default function GodownDetailsScreen() {
     setSaving(true);
     try {
       await partnerService.updateProfile({ godown_address: godownAddress });
-      Alert.alert("Success", "Godown details updated", [
-        { text: "OK", onPress: () => router.back() },
-      ]);
+      
+      // Final submission to change status to pending
+      const formData = new FormData();
+      await partnerService.submitDocs(formData);
+
+      if (Platform.OS === 'web') {
+        window.alert("Application submitted successfully!");
+        router.replace("/waiting");
+      } else {
+        Alert.alert("Success", "Application submitted successfully!", [
+          { text: "OK", onPress: () => router.replace("/waiting") },
+        ]);
+      }
     } catch (error) {
       Alert.alert("Error", "Failed to update godown details");
     } finally {
@@ -92,7 +102,7 @@ export default function GodownDetailsScreen() {
           {saving ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.saveBtnText}>Save Changes</Text>
+            <Text style={styles.saveBtnText}>Submit Application</Text>
           )}
         </TouchableOpacity>
       </ScrollView>

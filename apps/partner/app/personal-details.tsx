@@ -60,9 +60,14 @@ export default function PersonalDetailsScreen() {
         address: form.address,
         city: form.city,
       });
-      Alert.alert("Success", "Personal details updated", [
-        { text: "OK", onPress: () => router.back() },
-      ]);
+      if (Platform.OS === 'web') {
+        window.alert("Personal details updated");
+        router.push("/documents");
+      } else {
+        Alert.alert("Success", "Personal details updated", [
+          { text: "Continue", onPress: () => router.push("/documents") },
+        ]);
+      }
     } catch (error) {
       Alert.alert("Error", "Failed to update details");
     } finally {

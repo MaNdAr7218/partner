@@ -94,6 +94,22 @@ export default function HomeScreen() {
     ]);
   };
 
+  const handleToggleOnline = async (val: boolean) => {
+    // Optimistic UI update
+    setIsOnline(val);
+    try {
+      const res = await partnerService.toggleAvailability();
+      // Use the actual backend state just to be sure
+      if (res && typeof res.is_available === 'boolean') {
+        setIsOnline(res.is_available);
+      }
+    } catch (error) {
+      // Revert on error
+      setIsOnline(!val);
+      Alert.alert("Error", "Failed to update online status");
+    }
+  };
+
   const sortedOrders = [...orders].sort(
     (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   );
@@ -127,7 +143,7 @@ export default function HomeScreen() {
         </View>
         <Switch
           value={isOnline}
-          onValueChange={(val) => setIsOnline(val)}
+          onValueChange={handleToggleOnline}
           trackColor={{ false: "#ccc", true: Colors.light.primary }}
         />
       </View>
