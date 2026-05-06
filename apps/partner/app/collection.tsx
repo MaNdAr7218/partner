@@ -128,7 +128,13 @@ export default function CollectionScreen() {
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={() => router.back()}>
+      <TouchableOpacity onPress={() => {
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace("/(tabs)");
+        }
+      }}>
         <Text style={styles.backBtn}>← Back</Text>
       </TouchableOpacity>
 

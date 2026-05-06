@@ -231,8 +231,9 @@ function SidebarAndHeader({ children }: { children: React.ReactNode }) {
               </button>
               
               {/* Dropdown */}
-              <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-2xl border border-gray-100 py-2 z-[100] hidden group-hover:block animate-in fade-in slide-in-from-top-2 duration-200">
-                <div className="px-4 py-2 border-b flex justify-between items-center">
+              <div className="absolute right-0 top-full pt-2 w-80 z-[100] hidden group-hover:block animate-in fade-in slide-in-from-top-2 duration-200">
+                <div className="bg-white rounded-xl shadow-2xl border border-gray-100 py-2">
+                  <div className="px-4 py-2 border-b flex justify-between items-center">
                   <div>
                     <h3 className="font-bold text-gray-900">Task Alerts</h3>
                     <p className="text-[10px] text-gray-500">Pending actions required</p>
@@ -289,6 +290,7 @@ function SidebarAndHeader({ children }: { children: React.ReactNode }) {
                   <Link href="/notifications" className="text-[11px] font-bold text-kabadi-600 hover:underline">
                     View All System Notifications
                   </Link>
+                </div>
                 </div>
               </div>
             </div>

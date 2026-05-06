@@ -27,7 +27,7 @@ export const walletService = {
     }
   },
 
-  // Request top-up (UPI or Cash)
+  // Request top-up (UPI or Cash) — pending admin approval
   async requestTopup(amount: number, method: 'upi' | 'cash', screenshot?: string): Promise<any> {
     try {
       if (method === 'upi' && screenshot) {
@@ -39,11 +39,7 @@ export const walletService = {
           name: 'screenshot.jpg',
           type: 'image/jpeg',
         } as any);
-
-        return await apiClient('/api/wallet/topup-request/', {
-          method: 'POST',
-          body: formData,
-        });
+        return await apiClient('/api/wallet/topup-request/', { method: 'POST', body: formData });
       } else {
         return await apiClient('/api/wallet/topup-request/', {
           method: 'POST',
@@ -52,6 +48,19 @@ export const walletService = {
       }
     } catch (error) {
       console.error('Failed to request topup:', error);
+      throw error;
+    }
+  },
+
+  // Demo top-up — instantly credits wallet (no admin approval, for MVP demo)
+  async demoTopup(amount: number): Promise<any> {
+    try {
+      return await apiClient('/api/wallet/demo-topup/', {
+        method: 'POST',
+        body: JSON.stringify({ amount }),
+      });
+    } catch (error) {
+      console.error('Failed demo topup:', error);
       throw error;
     }
   },

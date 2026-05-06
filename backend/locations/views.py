@@ -21,16 +21,19 @@ class CustomerAddressSerializer(serializers.ModelSerializer):
 def save_address(request):
     try:
         print("INCOMING ADDRESS DATA:", request.data)
-        customer = Customer.objects.filter(phone=request.user.username).first()
-        if not customer:
-            return Response({"error": "Customer not found"}, status=404)
+        customer, _ = Customer.objects.get_or_create(phone=request.user.username, defaults={"name": request.user.first_name or "User"})
 
         data = request.data.copy()
-        # Map payload `full_address` to DB column `address`
-        if 'full_address' in data:
+        # Map payload `full_address` or `flat_no` + `street` to DB column `address`
+        if 'flat_no' in data or 'street' in data:
+            flat_no = data.get('flat_no', '')
+            street = data.get('street', '')
+            data['address'] = f"{flat_no}, {street}".strip(", ")
+        elif 'full_address' in data:
             data['address'] = data['full_address']
+            
         if 'city' not in data:
-            data['city'] = 'Mumbai'
+            data['city'] = 'Belagavi'
 
         serializer = CustomerAddressSerializer(data=data)
         if serializer.is_valid():
@@ -49,9 +52,7 @@ def save_address(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def get_addresses(request):
-    customer = Customer.objects.filter(phone=request.user.username).first()
-    if not customer:
-        return Response({"error": "Customer not found"}, status=404)
+    customer, _ = Customer.objects.get_or_create(phone=request.user.username, defaults={"name": request.user.first_name or "User"})
 
     addresses = CustomerAddress.objects.filter(customer=customer).order_by('-is_default')
     data = []

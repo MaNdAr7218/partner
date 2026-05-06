@@ -29,6 +29,7 @@ class Partner(models.Model):
     aadhaar = models.FileField(upload_to='docs/', null=True, blank=True)
     pan_doc = models.ImageField(upload_to='partner_docs/', null=True, blank=True)
     license = models.FileField(upload_to='docs/', null=True, blank=True)
+    godown_image = models.ImageField(upload_to='godown_images/', null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -42,6 +43,7 @@ class PartnerVehicle(models.Model):
     vehicle_number = models.CharField(max_length=20, null=True, blank=True)
     vehicle_model = models.CharField(max_length=100, null=True, blank=True)
     rc_number = models.CharField(max_length=50, null=True, blank=True)
+    vehicle_image = models.ImageField(upload_to='vehicle_images/', null=True, blank=True)
 
     def __str__(self):
         return f"{self.partner.name} - {self.vehicle_number or 'No vehicle'}"

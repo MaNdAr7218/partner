@@ -10,6 +10,7 @@ class Order(models.Model):
         ('arrived', 'Arrived'),
         ('collecting', 'Collecting'),
         ('invoice_submitted', 'Invoice Submitted'),
+        ('invoice_approved', 'Invoice Approved'),
         ('completed', 'Completed'),
         ('cancelled', 'Cancelled'),
     ]

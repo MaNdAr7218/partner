@@ -10,10 +10,13 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from "react-native";
-import { Colors } from "../constants/theme";
 import { useRouter } from "expo-router";
+import { Colors } from "../constants/theme";
 import { partnerService } from "../services/partnerService";
+import * as ImagePicker from "expo-image-picker";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function VehicleDetailsScreen() {
   const router = useRouter();
@@ -25,6 +28,8 @@ export default function VehicleDetailsScreen() {
     vehicle_model: "",
     rc_number: "",
   });
+  const [vehicleImg, setVehicleImg] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [existingImg, setExistingImg] = useState<string | null>(null);
 
   useEffect(() => {
     loadVehicle();
@@ -40,6 +45,7 @@ export default function VehicleDetailsScreen() {
           vehicle_model: data.vehicle.vehicle_model || "",
           rc_number: data.vehicle.rc_number || "",
         });
+        setExistingImg(data.vehicle.vehicle_image || null);
       }
     } catch (error) {
       console.error("Failed to load vehicle:", error);
@@ -48,10 +54,37 @@ export default function VehicleDetailsScreen() {
     }
   };
 
+  const pickImage = async () => {
+    let result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      quality: 0.7,
+    });
+    if (!result.canceled) {
+      setVehicleImg(result.assets[0]);
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
-      await partnerService.updateVehicle(form);
+      const formData = new FormData();
+      formData.append("vehicle_type", form.vehicle_type);
+      formData.append("vehicle_number", form.vehicle_number);
+      formData.append("vehicle_model", form.vehicle_model);
+      formData.append("rc_number", form.rc_number);
+
+      if (vehicleImg) {
+        formData.append("vehicle_image", {
+          uri: vehicleImg.uri,
+          name: "vehicle.jpg",
+          type: "image/jpeg",
+        } as any);
+      }
+
+      // Update service call to handle FormData
+      await partnerService.updateVehicle(formData);
+
       if (Platform.OS === 'web') {
         window.alert("Vehicle details updated");
         router.push("/godown-details");
@@ -122,6 +155,20 @@ export default function VehicleDetailsScreen() {
             placeholder="Enter RC number"
             autoCapitalize="characters"
           />
+
+          <Text style={[styles.label, { marginTop: 20 }]}>Vehicle Image (Optional)</Text>
+          <TouchableOpacity style={styles.uploadBtn} onPress={pickImage}>
+            {vehicleImg ? (
+              <Image source={{ uri: vehicleImg.uri }} style={styles.preview} />
+            ) : existingImg ? (
+              <Image source={{ uri: existingImg }} style={styles.preview} />
+            ) : (
+              <View style={styles.uploadPlaceholder}>
+                <Ionicons name="camera-outline" size={32} color={Colors.light.primary} />
+                <Text style={styles.uploadText}>Upload Image</Text>
+              </View>
+            )}
+          </TouchableOpacity>
         </View>
 
         <TouchableOpacity
@@ -132,7 +179,7 @@ export default function VehicleDetailsScreen() {
           {saving ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.saveBtnText}>Save Changes</Text>
+            <Text style={styles.saveBtnText}>Save & Continue</Text>
           )}
         </TouchableOpacity>
       </ScrollView>
@@ -192,5 +239,31 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "700",
     fontSize: 16,
+  },
+  uploadBtn: {
+    borderWidth: 1,
+    borderColor: Colors.light.primary,
+    borderStyle: 'dashed',
+    borderRadius: 12,
+    height: 150,
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+    backgroundColor: '#f8f9fa',
+    marginTop: 8,
+  },
+  uploadPlaceholder: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  uploadText: {
+    color: Colors.light.primary,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  preview: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
   },
 });

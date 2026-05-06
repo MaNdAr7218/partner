@@ -263,7 +263,13 @@ export default function OrderDetails() {
     <ScrollView style={styles.container}>
       {/* Header */}
       <View style={styles.headerRow}>
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity onPress={() => {
+          if (router.canGoBack()) {
+            router.back();
+          } else {
+            router.replace("/(tabs)");
+          }
+        }}>
           <Text style={styles.backBtn}>← Back</Text>
         </TouchableOpacity>
         <Text style={styles.heading}>
@@ -406,7 +412,11 @@ export default function OrderDetails() {
                       try {
                         await partnerService.rejectOrder(Number(orderId));
                         Alert.alert("Rejected", "Order has been rejected.");
-                        router.back();
+                        if (router.canGoBack()) {
+                          router.back();
+                        } else {
+                          router.replace("/(tabs)");
+                        }
                       } catch (error) {
                         Alert.alert("Error", "Failed to reject order");
                       }
@@ -502,7 +512,29 @@ export default function OrderDetails() {
           </TouchableOpacity>
         )}
 
-        {["completed", "invoice_submitted"].includes(status) && (
+        {["invoice_submitted", "invoice_approved"].includes(status) && (
+          <View style={styles.completedCard}>
+             <Text style={[styles.completedText, { color: Colors.light.primary }]}>
+                {status === "invoice_submitted" ? "📝 Invoice Submitted" : "✅ Invoice Approved"}
+             </Text>
+             <Text style={styles.completedAmount}>
+                Waiting for {status === "invoice_submitted" ? "Admin Approval" : "Payment Confirmation"}
+             </Text>
+             <TouchableOpacity
+               style={[styles.primaryBtn, { marginTop: 16, width: '100%' }]}
+               onPress={() =>
+                 router.push({
+                   pathname: "/invoice",
+                   params: { orderId },
+                 } as any)
+               }
+             >
+               <Text style={styles.primaryText}>View Invoice & Complete →</Text>
+             </TouchableOpacity>
+          </View>
+        )}
+
+        {status === "completed" && (
           <View style={styles.completedCard}>
             <Text style={styles.completedText}>✅ Order Completed</Text>
             {orderData.customer_amount && (

@@ -1,15 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import * as Location from 'expo-location';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { ActivityIndicator, Image, Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { ImagePickerGrid } from '../../components/ImagePickerGrid';
 import { WarningModal, WARNING_RULES } from '../../components/WarningModal';
 import { orderService, AddressData } from '../../services/orderService';
 import { theme } from '../../utils/theme';
 
-const AVAILABLE_CITIES = ['Belagavi', 'Dharwad', 'Kolhapur'];
+// All known names/aliases for supported cities (geocoders return different names)
+const CITY_ALIASES: Record<string, string[]> = {
+    'Belagavi': ['belagavi', 'belgaum', 'belgaon', 'belagaum'],
+    'Dharwad':  ['dharwad', 'dharwar'],
+    'Hubli':    ['hubli', 'hubballi', 'hubli-dharwad'],
+    'Kolhapur': ['kolhapur', 'kolhāpur'],
+};
+const AVAILABLE_CITIES = Object.keys(CITY_ALIASES);
 
 const DONATION_AMOUNTS = [
     { value: 20, label: '₹20' },
@@ -52,7 +59,13 @@ export default function CreatePickupScreen() {
         return d;
     });
 
-    useEffect(() => { detectCity(); loadAddresses(); }, []);
+    useEffect(() => { detectCity(); }, []);
+
+    useFocusEffect(
+        useCallback(() => {
+            loadAddresses();
+        }, [])
+    );
 
     const detectCity = async () => {
         setDetectingCity(true);
@@ -61,13 +74,22 @@ export default function CreatePickupScreen() {
             if (status !== 'granted') { setDetectingCity(false); return; }
             const loc = await Location.getCurrentPositionAsync({});
             const [geo] = await Location.reverseGeocodeAsync({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
-            const detectedCity = geo?.city || geo?.subregion || '';
-            const match = AVAILABLE_CITIES.find(c => detectedCity.toLowerCase().includes(c.toLowerCase()));
-            if (match) { setSelectedCity(match); setCityUnavailable(false); }
-            else { setSelectedCity(detectedCity); setCityUnavailable(true); }
+            const detectedCity = (geo?.city || geo?.subregion || '').toLowerCase().trim();
+            // Match against all aliases for each supported city
+            const match = Object.entries(CITY_ALIASES).find(([_, aliases]) =>
+                aliases.some(alias => detectedCity.includes(alias) || alias.includes(detectedCity))
+            );
+            if (match) {
+                setSelectedCity(match[0]); // Use canonical name e.g. 'Belagavi'
+            } else {
+                setSelectedCity(geo?.city || geo?.subregion || detectedCity || 'Unknown City');
+            }
+            setCityUnavailable(false); // 🔥 ALWAYS AVAILABLE FOR DEMO
+
         } catch (e) { console.error('City detection failed:', e); }
         setDetectingCity(false);
     };
+
 
     const loadAddresses = async () => {
         try {
@@ -78,9 +100,9 @@ export default function CreatePickupScreen() {
         } catch (e) { console.error('Failed to load addresses:', e); }
     };
 
-    const filteredAddresses = addresses.filter(a =>
-        a.city?.toLowerCase() === selectedCity.toLowerCase()
-    );
+    // Show all saved addresses (don't filter by city — single-city MVP)
+    const filteredAddresses = addresses;
+
 
     const handleSubmit = async () => {
         setError('');

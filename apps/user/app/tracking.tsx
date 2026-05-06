@@ -133,8 +133,11 @@ export default function TrackingScreen() {
                 return { title: 'Partner has arrived!', sub: 'They are at your location now', icon: 'location-outline' as const };
             case 'collecting':
                 return { title: 'Collection in progress', sub: 'Partner is collecting your scrap', icon: 'cube-outline' as const };
-            case 'completed':
             case 'invoice_submitted':
+                return { title: 'Awaiting Admin Approval', sub: "The bill is being verified by our team", icon: 'time-outline' as const };
+            case 'invoice_approved':
+                return { title: 'Partner is paying you!', sub: 'Wait for the partner to pay you in cash', icon: 'cash-outline' as const };
+            case 'completed':
                 return { title: 'Order completed!', sub: 'Thank you for recycling!', icon: 'checkmark-circle-outline' as const };
             case 'cancelled':
                 return { title: 'Order cancelled', sub: 'This order has been cancelled', icon: 'close-circle-outline' as const };

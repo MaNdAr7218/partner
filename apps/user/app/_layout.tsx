@@ -56,7 +56,6 @@ export default function RootLayout() {
                 <Stack.Screen name="pickup/create" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="pickup/confirmation" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="pickup/waiting" options={{ animation: 'slide_from_right' }} />
-                <Stack.Screen name="pickup/success" options={{ animation: 'slide_from_right', gestureEnabled: false }} />
                 <Stack.Screen name="my-orders" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="profile/edit" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="profile/payment" options={{ animation: 'slide_from_right' }} />
@@ -68,8 +67,6 @@ export default function RootLayout() {
                 <Stack.Screen name="profile/scrap-vehicle" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="profile/feedback" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="profile/support" options={{ animation: 'slide_from_right' }} />
-                <Stack.Screen name="profile/privacy" options={{ animation: 'slide_from_right' }} />
-                <Stack.Screen name="profile/terms" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="profile/total-earned" options={{ animation: 'slide_from_right' }} />
             </Stack>
         </>

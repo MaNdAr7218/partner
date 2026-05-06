@@ -97,15 +97,15 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <Link href="/orders?filter=pending">
           <KPICard 
-            title="New Orders Today" 
-            value={stats?.new_orders_today || 0} 
+            title="Pending Orders" 
+            value={stats?.pending_orders || 0} 
             icon={PlusCircle} 
             colorClass="text-blue-600" 
             bgClass="bg-[#f0f9ff]"
             iconBgClass="bg-[#e0f2fe]"
           />
         </Link>
-        <Link href="/orders?filter=all">
+        <Link href="/orders?filter=scheduled">
           <KPICard 
             title="Scheduled Orders" 
             value={stats?.scheduled_orders_today || 0} 
@@ -127,7 +127,7 @@ export default function DashboardPage() {
         </Link>
         <Link href="/orders?filter=completed">
           <KPICard 
-            title="Completed Today" 
+            title="Completed Orders" 
             value={stats?.completed_orders || 0} 
             icon={Package} 
             colorClass="text-emerald-600"
@@ -138,7 +138,7 @@ export default function DashboardPage() {
         
         <Link href="/orders?filter=cancelled">
           <KPICard 
-            title="Cancelled Today" 
+            title="Cancelled Orders" 
             value={stats?.cancelled_orders || 0} 
             icon={Ban} 
             colorClass="text-red-500"

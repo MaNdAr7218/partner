@@ -10,8 +10,11 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 
+import { useSearchParams } from 'next/navigation'
+
 export default function InvoicesPage() {
-  const [searchQuery, setSearchQuery] = useState('')
+  const searchParams = useSearchParams()
+  const [searchQuery, setSearchQuery] = useState(searchParams?.get('search') || '')
   const [statusFilter, setStatusFilter] = useState('All Statuses')
   const [customerFilter, setCustomerFilter] = useState('All Customers')
   const [dateFrom, setDateFrom] = useState('')
@@ -40,19 +43,19 @@ export default function InvoicesPage() {
 
   let invoices: any[] = Array.isArray(rawInvoices) ? rawInvoices : []
   
-  // Base filtering (only show submitted or completed)
-  invoices = invoices.filter(i => ['invoice_submitted', 'completed'].includes(i.status))
+  // Base filtering (only show orders that reached invoice stage)
+  invoices = invoices.filter(i => ['invoice_submitted', 'invoice_approved', 'completed'].includes(i.status) || (i.status === 'cancelled' && i.customer_amount > 0))
 
-  const approvedCount = invoices.filter((i) => i.status === 'completed').length
-  const totalCommission = invoices.filter((i) => i.status === 'completed').reduce((sum, i) => sum + (parseFloat(i.commission) || 0), 0)
+  const approvedCount = invoices.filter((i) => i.status === 'completed' || i.status === 'invoice_approved').length
+  const totalCommission = invoices.filter((i) => i.status === 'completed' || i.status === 'invoice_approved').reduce((sum, i) => sum + (parseFloat(i.commission) || 0), 0)
 
   // Apply dashboard filters
   if (searchQuery) {
-    const sq = searchQuery.toLowerCase()
+    const sq = searchQuery.toLowerCase().replace(/^(km|inv)0*/, '') // Strip KM or INV prefix and leading zeros
     invoices = invoices.filter(i => 
       String(i.order_id).includes(sq) || 
-      i.customer_name?.toLowerCase().includes(sq) ||
-      i.partner_name?.toLowerCase().includes(sq)
+      i.customer_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      i.partner_name?.toLowerCase().includes(searchQuery.toLowerCase())
     )
   }
   if (statusFilter !== 'All Statuses') {
@@ -171,8 +174,10 @@ export default function InvoicesPage() {
             className="border rounded-lg px-3 py-2 text-sm text-gray-600 bg-white min-w-[120px] focus:outline-none focus:ring-2 focus:ring-green-500 shrink-0"
           >
             <option>All Statuses</option>
-            <option value="completed">Approved</option>
-            <option value="invoice_submitted">Pending</option>
+            <option value="completed">Completed</option>
+            <option value="invoice_approved">Approved (Awaiting Payout)</option>
+            <option value="invoice_submitted">Pending Admin Approval</option>
+            <option value="cancelled">Cancelled</option>
           </select>
           <select 
             value={customerFilter}
@@ -185,8 +190,59 @@ export default function InvoicesPage() {
         </div>
       </div>
 
+      {/* Pending Approvals Section */}
+      {invoices.some(i => i.status === 'invoice_submitted') && (
+        <div className="mb-10">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="h-2 w-2 rounded-full bg-yellow-500 animate-pulse" />
+            <h3 className="text-xl font-bold text-gray-900">Pending Approvals</h3>
+          </div>
+          <div className="bg-white rounded-2xl border-2 border-yellow-100 shadow-sm overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-yellow-50/50 border-b text-gray-500">
+                <tr>
+                  <th className="px-6 py-4 font-semibold text-xs tracking-wider">Order ID</th>
+                  <th className="px-6 py-4 font-semibold text-xs tracking-wider">Customer</th>
+                  <th className="px-6 py-4 font-semibold text-xs tracking-wider text-right">Customer Total</th>
+                  <th className="px-6 py-4 font-semibold text-xs tracking-wider text-right">Partner Total</th>
+                  <th className="px-6 py-4 font-semibold text-xs tracking-wider">Status</th>
+                  <th className="px-6 py-4 font-semibold text-xs tracking-wider text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 bg-white">
+                {invoices.filter(i => i.status === 'invoice_submitted').map((inv: any) => (
+                  <tr key={inv.order_id} className="hover:bg-yellow-50/30 transition-colors">
+                    <td className="px-6 py-4 font-mono font-bold text-gray-900">KM{String(inv.order_id).padStart(5, '0')}</td>
+                    <td className="px-6 py-4">
+                      <div className="font-medium text-gray-900">{inv.customer_name}</div>
+                      <div className="text-xs text-gray-500">{inv.partner_name}</div>
+                    </td>
+                    <td className="px-6 py-4 font-bold text-gray-900 text-right">₹{inv.customer_amount}</td>
+                    <td className="px-6 py-4 font-bold text-gray-900 text-right">₹{inv.partner_amount}</td>
+                    <td className="px-6 py-4">
+                      <span className="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                        Waiting for Approval
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-center">
+                      <Button 
+                        size="sm" 
+                        className="bg-yellow-500 hover:bg-yellow-600 text-white font-bold px-4 h-8"
+                        onClick={() => setSelectedInvoice(inv)}
+                      >
+                        Review & Approve
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Invoices Table */}
-      <h3 className="text-xl font-bold text-gray-900 mt-8 mb-4">Processed Invoices</h3>
+      <h3 className="text-xl font-bold text-gray-900 mb-4">Invoice History</h3>
       
       {isLoading ? (
         <div className="flex items-center justify-center h-48 text-gray-500">
@@ -197,10 +253,10 @@ export default function InvoicesPage() {
           <AlertCircle className="h-5 w-5" />
           <span>Failed to load invoices. Is the backend running?</span>
         </div>
-      ) : invoices.length === 0 ? (
+      ) : invoices.filter(i => i.status !== 'invoice_submitted').length === 0 ? (
         <div className="flex flex-col items-center justify-center h-48 text-gray-400 bg-white rounded-xl border border-dashed">
           <FileText className="h-10 w-10 mb-3 opacity-30" />
-          <p>No invoices found</p>
+          <p>No processed invoices found</p>
         </div>
       ) : (
         <div className="bg-white rounded-xl border shadow-sm overflow-x-auto">
@@ -220,7 +276,7 @@ export default function InvoicesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 bg-white">
-              {invoices.map((inv: any) => (
+              {invoices.filter(i => i.status !== 'invoice_submitted').map((inv: any) => (
                 <tr key={inv.order_id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-6 py-4 font-mono font-medium text-gray-700">INV{String(inv.order_id).padStart(5, '0')}</td>
                   <td className="px-6 py-4 font-mono font-medium text-gray-700">KM{String(inv.order_id).padStart(5, '0')}</td>
@@ -230,8 +286,16 @@ export default function InvoicesPage() {
                   <td className="px-6 py-4 font-semibold text-gray-900 text-right">₹{inv.partner_amount || 0}</td>
                   <td className="px-6 py-4 font-semibold text-green-600 text-right">₹{inv.commission || 0}</td>
                   <td className="px-6 py-4">
-                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${inv.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                      {inv.status === 'completed' ? 'approved' : 'pending'}
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${
+                      inv.status === 'completed' ? 'bg-green-100 text-green-700' : 
+                      inv.status === 'invoice_approved' ? 'bg-blue-100 text-blue-700' :
+                      inv.status === 'cancelled' ? 'bg-red-100 text-red-700' :
+                      'bg-yellow-100 text-yellow-700'
+                    }`}>
+                      {inv.status === 'completed' ? 'completed' : 
+                       inv.status === 'invoice_approved' ? 'approved (unpaid)' :
+                       inv.status === 'cancelled' ? 'cancelled' : 
+                       'pending'}
                     </span>
                   </td>
                   <td className="px-6 py-4 text-gray-600 text-xs whitespace-nowrap">
@@ -290,8 +354,16 @@ export default function InvoicesPage() {
                 </div>
                 <div>
                   <p className="text-sm text-gray-500 mb-1">Status</p>
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${selectedInvoice.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                    {selectedInvoice.status === 'completed' ? 'approved' : 'pending'}
+                  <span className={`px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${
+                    selectedInvoice.status === 'completed' ? 'bg-green-100 text-green-700' : 
+                    selectedInvoice.status === 'invoice_approved' ? 'bg-blue-100 text-blue-700' :
+                    selectedInvoice.status === 'cancelled' ? 'bg-red-100 text-red-700' :
+                    'bg-yellow-100 text-yellow-700'
+                  }`}>
+                    {selectedInvoice.status === 'completed' ? 'completed' : 
+                     selectedInvoice.status === 'invoice_approved' ? 'approved (unpaid)' :
+                     selectedInvoice.status === 'cancelled' ? 'cancelled' : 
+                     'pending'}
                   </span>
                 </div>
                 <div>

@@ -25,7 +25,7 @@ export default function PendingInvoicesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pending-invoices'] })
       queryClient.invalidateQueries({ queryKey: ['admin-invoices'] })
-      alert('✅ Invoice approved and funds transferred to partner.')
+      alert('✅ Invoice approved. Waiting for partner to confirm payment and complete order.')
     },
     onError: (err: any) => {
       alert(`❌ ${err?.response?.data?.error || 'Approval failed'}`)
@@ -37,7 +37,7 @@ export default function PendingInvoicesPage() {
       <div className="flex justify-between items-center bg-white p-6 rounded-lg border shadow-sm">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-gray-900">Pending Invoice Approvals</h2>
-          <p className="text-muted-foreground">Invoices waiting for admin review and funds transfer</p>
+          <p className="text-muted-foreground">Invoices waiting for admin review before partner payment confirmation</p>
         </div>
         <div className="flex space-x-3">
           <Button variant="outline" className="text-kabadi-600 border-kabadi-600" asChild>

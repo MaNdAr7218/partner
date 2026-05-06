@@ -277,5 +277,15 @@ export const orderService = {
       console.error("ADD FEEDBACK ERROR:", error);
       throw error;
     }
-  }
-};
+  },
+
+  async cancelOrder(orderId: string | number) {
+    try {
+      const data = await apiClient(`/api/orders/${orderId}/cancel/`, { method: 'POST' });
+      return data;
+    } catch (error) {
+      console.error("CANCEL ORDER ERROR:", error);
+      throw error;
+    }
+  },
+};

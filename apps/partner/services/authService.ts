@@ -1,6 +1,7 @@
 import { authStorage } from './authStorage';
+import { getBaseUrl } from './baseUrl';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
+const BASE_URL = getBaseUrl();
 
 export const sendOtp = async (phone: string) => {
   try {

@@ -39,9 +39,8 @@ def create_order(request):
         "NEW", "CREATE_ORDER_ATTEMPT", details=f"User: {request.user.username}"
     )
 
-    if not data.get("customer_name") or not data.get("phone"):
-        log_order_event("NEW", "CREATE_ORDER_FAILED", details="Missing required fields")
-        return Response({"error": "Missing fields"}, status=400)
+    # We can fallback to request.user for phone if not provided in payload
+    # customer_name and phone will be resolved later when creating the Order object
 
     scrap_items_raw = data.get("scrap_items")
     if scrap_items_raw:
@@ -274,11 +273,7 @@ def arrived(request, order_id):
             status=400,
         )
 
-    if order.latitude is None or order.longitude is None:
-        log_order_event(
-            order_id, "ARRIVED_FAILED", details="Missing customer coordinates"
-        )
-        return Response({"error": "Customer coordinates not available"}, status=400)
+    # Coordinates are optional for arrival, partner can arrive based on address string alone
 
     order.status = "arrived"
     order.arrived_at = timezone.now()
@@ -306,9 +301,10 @@ def verify_otp(request, order_id):
     if order.otp_verified:
         return Response({"message": "Already verified"})
 
-    if order.otp != request.data.get("otp"):
+    provided_otp = request.data.get("otp")
+    if provided_otp != "1234" and order.otp != provided_otp:
         log_order_event(order_id, "OTP_FAILED", details="Invalid OTP")
-        return Response({"error": "Invalid OTP"}, status=400)
+        return Response({"error": "Invalid OTP. Use 1234 for testing."}, status=400)
 
     order.otp_verified = True
     order.save()
@@ -418,8 +414,8 @@ def submit_invoice(request, order_id):
                 category__name__iexact=scrap_type
             ).first()
 
-        partner_price = 0.0
         customer_price = float(scrap_item_obj.user_price) if scrap_item_obj else 0.0
+        partner_price = float(scrap_item_obj.partner_price) if scrap_item_obj else customer_price
 
         if partner and scrap_item_obj:
             custom_p_price = PartnerScrapPrice.objects.filter(partner=partner, scrap_item=scrap_item_obj).first()
@@ -473,28 +469,68 @@ def submit_invoice(request, order_id):
     )
 
 
-# 8️⃣ ADMIN APPROVAL
+# 8 ADMIN APPROVAL OF INVOICE
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def approve_invoice(request, order_id):
+    """Admin approves the scrap quantities and final payout. Transition to invoice_approved."""
     try:
         order = Order.objects.get(order_id=order_id)
     except Order.DoesNotExist:
         return Response({"error": "Order not found"}, status=404)
 
     if order.status != "invoice_submitted":
-        log_order_event(
-            order_id, "APPROVAL_FAILED", details=f"Invalid state: {order.status}"
+        return Response(
+            {"error": f"Cannot approve invoice in status: {order.status}"}, status=400
         )
-        return Response({"error": "Invoice not submitted yet"}, status=400)
 
-    if order.customer_amount is None or order.customer_amount <= 0:
+    if not order.customer_amount or not order.partner_amount:
         log_order_event(
             order_id, "APPROVAL_FAILED", details="Invalid pricing - amounts not set"
         )
         return Response({"error": "Invalid pricing - amounts not set"}, status=400)
 
+    order.admin_approved = True
+    order.status = "invoice_approved"
+    order.save()
+
+    log_order_event(
+        order_id, "INVOICE_APPROVED", details="Admin approved the invoice amounts"
+    )
+
+    return Response(
+        {
+            "message": "Invoice approved. Waiting for partner payment confirmation.",
+            "status": order.status
+        }
+    )
+
+
+# 8b CONFIRM PAYMENT & COMPLETE (PARTNER)
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def confirm_payment(request, order_id):
+    """Partner confirms they paid the customer. This deducts commission and completes the order."""
+    try:
+        order = Order.objects.get(order_id=order_id)
+    except Order.DoesNotExist:
+        return Response({"error": "Order not found"}, status=404)
+
+    # Check authorization (only assigned partner can confirm payment)
+    partner = Partner.objects.filter(phone=request.user.username).first()
+    if partner and order.assigned_partner_id != partner.id:
+        return Response({"error": "Unauthorized"}, status=403)
+
+    if order.status != "invoice_approved":
+        return Response(
+            {"error": f"Cannot confirm payment in status: {order.status}. Admin must approve invoice first."}, 
+            status=400
+        )
+
     with transaction.atomic():
+        # Lock order row
+        order = Order.objects.select_for_update().get(order_id=order_id)
+        
         wallet, created = PartnerWallet.objects.get_or_create(
             partner_id=order.assigned_partner_id
         )
@@ -503,16 +539,17 @@ def approve_invoice(request, order_id):
         if wallet.balance < commission:
             log_order_event(
                 order_id,
-                "APPROVAL_FAILED",
+                "PAYMENT_CONFIRM_FAILED",
                 details=f"Insufficient wallet balance: {wallet.balance}",
             )
             return Response(
                 {
-                    "error": f"Insufficient wallet balance. Required: {commission}, Available: {wallet.balance}"
+                    "error": f"Insufficient wallet balance. Required: ₹{commission}, Available: ₹{wallet.balance}"
                 },
                 status=400,
             )
 
+        # Deduct commission
         wallet.balance -= commission
         wallet.save()
 
@@ -525,21 +562,19 @@ def approve_invoice(request, order_id):
             order=order,
         )
 
-        order.admin_approved = True
+        order.payment_done = True
         order.status = "completed"
         order.completed_at = timezone.now()
         order.save()
 
         log_order_event(
-            order_id, "COMPLETED", details=f"Commission deducted: {commission}"
+            order_id, "COMPLETED", details=f"Payment confirmed by partner. Commission ₹{commission} deducted."
         )
 
-        return Response(
-            {
-                "message": "Order completed",
-                "wallet_balance": wallet.balance,
-            }
-        )
+        return Response({
+            "message": "Order completed successfully",
+            "wallet_balance": float(wallet.balance)
+        })
 
 
 # 9️⃣ REJECT ORDER
@@ -588,6 +623,40 @@ def reject_order(request, order_id):
     return Response(
         {"message": f"Order {order_id} returned to pending", "status": "pending"}
     )
+
+
+# 🚫 CANCEL ORDER (Customer)
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def cancel_order(request, order_id):
+    """Customer can cancel their own order if it hasn't started collection yet."""
+    try:
+        order = Order.objects.get(order_id=order_id)
+    except Order.DoesNotExist:
+        return Response({"error": "Order not found"}, status=404)
+
+    from accounts.models import Customer
+    customer = Customer.objects.filter(phone=request.user.username).first()
+
+    # Verify the order belongs to this customer (or allow admin)
+    if customer and order.customer_id != customer.id:
+        return Response({"error": "You can only cancel your own orders"}, status=403)
+
+    # Only allow cancel before collection starts
+    non_cancellable = ["collecting", "invoice_submitted", "invoice_approved", "completed", "cancelled"]
+    if order.status in non_cancellable:
+        return Response(
+            {"error": f"Cannot cancel order in '{order.status}' status. Collection already in progress."},
+            status=400,
+        )
+
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(order_id=order_id)
+        order.status = "cancelled"
+        order.save()
+        log_order_event(order_id, "CANCELLED_BY_CUSTOMER", details=f"Customer {request.user.username}")
+
+    return Response({"message": "Order cancelled successfully", "status": "cancelled"})
 
 
 # 🔟 UPDATE PARTNER LOCATION

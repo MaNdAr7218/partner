@@ -19,6 +19,7 @@ urlpatterns = [
     path('api/wallet/', include('wallet.urls')),
     path('api/locations/', include('locations.urls')),
     path('api/pricing/', include('pricing.urls')),
+    path('api/notifications/', include('notifications.urls')),
 
     # ── Next.js Admin Panel APIs ──────────────────────────────────────────────
     # All admin panel endpoints are under /api/v1/admin/

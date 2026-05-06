@@ -87,3 +87,15 @@ export const verifyOtp = async (orderId: number | string, otp: string) => {
     throw error;
   }
 };
+
+// Confirm payment and complete order
+export const confirmPayment = async (orderId: number | string) => {
+  try {
+    return await apiClient(`/api/orders/${orderId}/confirm-payment/`, {
+      method: 'POST',
+    });
+  } catch (error) {
+    console.error("Failed to confirm payment:", error);
+    throw error;
+  }
+};

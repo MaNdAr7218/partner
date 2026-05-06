@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 // Brand colors
 const primaryGreen = '#1FA774';
 const primaryGreenDark = '#158F61';
+const primaryGreenLight = '#D1FAE5';
 const backgroundGreen = '#EAF6EE';
 
 export const Colors = {
@@ -12,6 +13,7 @@ export const Colors = {
     card: '#FFFFFF',
     primary: primaryGreen,
     primaryDark: primaryGreenDark,
+    primaryLight: primaryGreenLight,
     border: '#E5E7EB',
     gray: '#6B7280',
 

@@ -12,14 +12,20 @@ import {
 } from "react-native";
 import { Colors } from "../../constants/theme";
 import { partnerService } from "../../services/partnerService";
+import { notificationService } from "../../services/notificationService";
+import { useRouter, useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function HomeScreen() {
+  const router = useRouter();
   const [isOnline, setIsOnline] = useState(true);
   const [orders, setOrders] = useState<any[]>([]);
   const [partnerName, setPartnerName] = useState("Partner");
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ today: 0, active: 0, completed: 0, cancelled: 0 });
+  const [unreadCount, setUnreadCount] = useState(0);
+
 
   const loadData = useCallback(async () => {
     try {
@@ -58,6 +64,17 @@ export default function HomeScreen() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const checkNotifs = async () => {
+        const data = await notificationService.getNotifications();
+        setUnreadCount(data.filter(n => !n.is_read).length);
+      };
+      checkNotifs();
+    }, [])
+  );
+
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -127,9 +144,25 @@ export default function HomeScreen() {
       style={styles.container}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
-      {/* Welcome */}
-      <Text style={styles.welcome}>Welcome back,</Text>
-      <Text style={styles.name}>{partnerName}</Text>
+      {/* Header with Notification Icon */}
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.welcome}>Hello,</Text>
+          <Text style={styles.name}>{partnerName}</Text>
+        </View>
+        <TouchableOpacity 
+          style={styles.notifBtn} 
+          onPress={() => router.push('/notifications-list')}
+        >
+          <Ionicons name="notifications-outline" size={26} color={Colors.light.text} />
+          {unreadCount > 0 && (
+            <View style={styles.premiumBadge}>
+              <Text style={styles.premiumBadgeText}>NEW</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+
+      </View>
 
       {/* Online Card */}
       <View style={styles.card}>
@@ -168,67 +201,83 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {/* 🔥 INCOMING ORDERS */}
-      <Text style={styles.sectionTitle}>New Incoming Orders</Text>
+      {/* 🚀 CURRENT ASSIGNMENT */}
+      <Text style={styles.sectionTitle}>Current Assignment</Text>
 
-      {sortedOrders.length === 0 ? (
+      {stats.active === 0 ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyIcon}>📭</Text>
-          <Text style={styles.emptyText}>No new orders right now</Text>
-          <Text style={styles.emptySubtext}>Pull down to refresh</Text>
+          <Text style={styles.emptyIcon}>⏳</Text>
+          <Text style={styles.emptyText}>Waiting for Admin assignment</Text>
+          <Text style={styles.emptySubtext}>You will see orders here once assigned by Admin</Text>
+          <TouchableOpacity 
+            style={[styles.acceptBtn, { marginTop: 15, backgroundColor: Colors.light.primaryLight }]}
+            onPress={onRefresh}
+          >
+            <Text style={[styles.acceptBtnText, { color: Colors.light.primary }]}>Refresh Status</Text>
+          </TouchableOpacity>
         </View>
       ) : (
-        sortedOrders.map((order, index) => (
-          <View key={order.order_id || order.id} style={styles.orderCard}>
-            {/* Header Row */}
+        <View style={styles.orderCard}>
+          <View style={styles.orderHeader}>
+            <Text style={styles.orderId}>Active Task Assigned</Text>
+            <View style={styles.newBadge}>
+              <Text style={styles.newBadgeText}>IN PROGRESS</Text>
+            </View>
+          </View>
+          <Text style={styles.emptySubtext}>You have {stats.active} active order(s) assigned by the Admin.</Text>
+          <TouchableOpacity
+            style={[styles.acceptBtn, { marginTop: 15 }]}
+            onPress={() => router.push("/(tabs)/orders")}
+          >
+            <Text style={styles.acceptBtnText}>View My Orders →</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      <View style={{ height: 20 }} />
+
+      {/* Section: New Available Orders */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Available Orders ({orders.length})</Text>
+        <TouchableOpacity onPress={onRefresh}>
+          <Text style={styles.refreshBtn}>Refresh</Text>
+        </TouchableOpacity>
+      </View>
+
+      {orders.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyIcon}>📦</Text>
+          <Text style={styles.emptyText}>No new orders in your area</Text>
+          <Text style={styles.emptySubtext}>We'll notify you when new scrap is available near you.</Text>
+        </View>
+      ) : (
+        orders.map((order) => (
+          <View key={order.order_id} style={styles.orderCard}>
             <View style={styles.orderHeader}>
-              <Text style={styles.orderId}>
-                Order #{String(order.order_id || order.id).slice(-4)}
-              </Text>
-              {index === 0 && (
-                <View style={styles.newBadge}>
-                  <Text style={styles.newBadgeText}>NEW</Text>
-                </View>
-              )}
+              <Text style={styles.orderId}>Order #{order.order_id}</Text>
+              <View style={styles.newBadge}>
+                <Text style={styles.newBadgeText}>NEW</Text>
+              </View>
             </View>
 
-            {/* Order Info */}
             <View style={styles.orderInfo}>
-              <Text style={styles.orderInfoRow}>
-                👤 {order.customer_name || "Customer"}
-              </Text>
-              <Text style={styles.orderInfoRow}>
-                ♻️ {order.scrap_types?.join(", ") || "Mixed Scrap"}
-              </Text>
-              <Text style={styles.orderInfoRow}>
-                📅 {order.pickup_date || "Not scheduled"}
-              </Text>
-              <Text style={styles.orderInfoRow}>
-                ⏰ {order.time_slot || "Flexible"}
-              </Text>
-              <Text style={styles.orderInfoRow}>
-                ⏳{" "}
-                {new Date(order.created_at).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </Text>
+              <Text style={styles.orderInfoRow}>📍 {order.pickup_address}</Text>
+              <Text style={styles.orderInfoRow}>📅 {order.pickup_date} • {order.time_slot}</Text>
+              <Text style={styles.orderInfoRow}>♻️ {Array.isArray(order.scrap_types) ? order.scrap_types.join(", ") : order.scrap_types}</Text>
             </View>
 
-            {/* Action Buttons */}
             <View style={styles.actionRow}>
               <TouchableOpacity
                 style={styles.acceptBtn}
-                onPress={() => handleAccept(order.order_id || order.id)}
+                onPress={() => handleAccept(order.order_id)}
               >
-                <Text style={styles.acceptBtnText}>✓ Accept</Text>
+                <Text style={styles.acceptBtnText}>Accept</Text>
               </TouchableOpacity>
-
               <TouchableOpacity
                 style={styles.rejectBtn}
-                onPress={() => handleReject(order.order_id || order.id)}
+                onPress={() => handleReject(order.order_id)}
               >
-                <Text style={styles.rejectBtnText}>✕ Reject</Text>
+                <Text style={styles.rejectBtnText}>Reject</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -236,6 +285,7 @@ export default function HomeScreen() {
       )}
 
       <View style={{ height: 30 }} />
+
     </ScrollView>
   );
 }
@@ -246,6 +296,12 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 16,
   },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
   welcome: {
     color: Colors.light.gray,
     fontSize: 14,
@@ -253,7 +309,6 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 22,
     fontWeight: "bold",
-    marginBottom: 16,
   },
   card: {
     backgroundColor: Colors.light.card,
@@ -272,12 +327,24 @@ const styles = StyleSheet.create({
     color: Colors.light.gray,
     marginTop: 2,
   },
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+    marginTop: 16,
+  },
   sectionTitle: {
     fontSize: 18,
     fontWeight: "bold",
-    marginBottom: 12,
-    marginTop: 8,
+    color: "#111",
   },
+  refreshBtn: {
+    color: Colors.light.primary,
+    fontWeight: "600",
+    fontSize: 14,
+  },
+
   statsContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -388,4 +455,32 @@ const styles = StyleSheet.create({
     color: "#9CA3AF",
     marginTop: 4,
   },
-});
+  notifBtn: {
+    padding: 8,
+    position: 'relative',
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#EEE',
+  },
+  premiumBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#FF3B30',
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#FFF',
+    minWidth: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  premiumBadgeText: {
+    color: '#FFF',
+    fontSize: 7,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+  },
+});

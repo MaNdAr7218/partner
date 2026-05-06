@@ -10,16 +10,21 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from "react-native";
-import { Colors } from "../constants/theme";
 import { useRouter } from "expo-router";
+import { Colors } from "../constants/theme";
 import { partnerService } from "../services/partnerService";
+import * as ImagePicker from "expo-image-picker";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function GodownDetailsScreen() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [godownAddress, setGodownAddress] = useState("");
+  const [godownImg, setGodownImg] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [existingImg, setExistingImg] = useState<string | null>(null);
 
   useEffect(() => {
     loadProfile();
@@ -30,6 +35,7 @@ export default function GodownDetailsScreen() {
       const data = await partnerService.getProfile();
       if (data) {
         setGodownAddress(data.godown_address || "");
+        setExistingImg(data.godown_image || null);
       }
     } catch (error) {
       console.error("Failed to load profile:", error);
@@ -38,14 +44,36 @@ export default function GodownDetailsScreen() {
     }
   };
 
+  const pickImage = async () => {
+    let result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      quality: 0.7,
+    });
+    if (!result.canceled) {
+      setGodownImg(result.assets[0]);
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
-      await partnerService.updateProfile({ godown_address: godownAddress });
+      const formData = new FormData();
+      formData.append("godown_address", godownAddress);
+      
+      if (godownImg) {
+        formData.append("godown_image", {
+          uri: godownImg.uri,
+          name: "godown.jpg",
+          type: "image/jpeg",
+        } as any);
+      }
+
+      await partnerService.updateProfile(formData);
       
       // Final submission to change status to pending
-      const formData = new FormData();
-      await partnerService.submitDocs(formData);
+      const finalFormData = new FormData();
+      await partnerService.submitDocs(finalFormData);
 
       if (Platform.OS === 'web') {
         window.alert("Application submitted successfully!");
@@ -86,12 +114,26 @@ export default function GodownDetailsScreen() {
         <View style={styles.card}>
           <Text style={styles.label}>Godown Address</Text>
           <TextInput
-            style={[styles.input, { height: 120, textAlignVertical: "top" }]}
+            style={[styles.input, { height: 100, textAlignVertical: "top" }]}
             value={godownAddress}
             onChangeText={setGodownAddress}
             placeholder="Enter your godown full address (e.g. 123, Industrial Area, City)"
             multiline
           />
+
+          <Text style={[styles.label, { marginTop: 20 }]}>Godown Image (Optional)</Text>
+          <TouchableOpacity style={styles.uploadBtn} onPress={pickImage}>
+            {godownImg ? (
+              <Image source={{ uri: godownImg.uri }} style={styles.preview} />
+            ) : existingImg ? (
+              <Image source={{ uri: existingImg }} style={styles.preview} />
+            ) : (
+              <View style={styles.uploadPlaceholder}>
+                <Ionicons name="camera-outline" size={32} color={Colors.light.primary} />
+                <Text style={styles.uploadText}>Upload Image</Text>
+              </View>
+            )}
+          </TouchableOpacity>
         </View>
 
         <TouchableOpacity
@@ -162,5 +204,31 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "700",
     fontSize: 16,
+  },
+  uploadBtn: {
+    borderWidth: 1,
+    borderColor: Colors.light.primary,
+    borderStyle: 'dashed',
+    borderRadius: 12,
+    height: 150,
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+    backgroundColor: '#f8f9fa',
+    marginTop: 8,
+  },
+  uploadPlaceholder: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  uploadText: {
+    color: Colors.light.primary,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  preview: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
   },
 });

@@ -16,6 +16,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   arrived:          { label: 'Arrived',         color: '#16a34a' },
   collecting:       { label: 'Collecting',      color: '#8b5cf6' },
   invoice_submitted:{ label: 'Invoice Pending', color: '#f59e0b' },
+  invoice_approved: { label: 'Awaiting Payment', color: '#10b981' },
 }
 
 export default function OngoingOrdersPage() {
@@ -47,7 +48,7 @@ export default function OngoingOrdersPage() {
 
   const allOrders: any[] = ordersData?.results || ordersData || []
   const orders = allOrders.filter((o: any) =>
-    ['assigned', 'on_the_way', 'arrived', 'collecting', 'invoice_submitted'].includes(o.status)
+    ['assigned', 'on_the_way', 'arrived', 'collecting', 'invoice_submitted', 'invoice_approved'].includes(o.status)
   )
 
   return (

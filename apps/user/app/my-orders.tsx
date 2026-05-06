@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, TouchableOpacity, View, ActivityIndicator } from 'react-native';
+import { Animated, StyleSheet, Text, TouchableOpacity, View, ActivityIndicator, Alert } from 'react-native';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppHeader } from '../components/AppHeader';
 import { ScreenContainer } from '../components/ScreenContainer';
@@ -18,6 +18,7 @@ const STATUS_COLORS: Record<string, string> = {
     arrived: '#00BCD4',
     collecting: '#FF5722',
     invoice_submitted: '#795548',
+    invoice_approved: '#10B981',
     completed: '#4CAF50',
     cancelled: '#F44336',
 };
@@ -62,6 +63,30 @@ export default function MyOrdersScreen() {
         }
     };
 
+    const handleCancelOrder = (orderId: string | number) => {
+        Alert.alert(
+            'Cancel Order',
+            'Are you sure you want to cancel this order? This cannot be undone.',
+            [
+                { text: 'No, Keep It', style: 'cancel' },
+                {
+                    text: 'Yes, Cancel',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await orderService.cancelOrder(orderId);
+                            Alert.alert('Cancelled', 'Your order has been cancelled.');
+                            loadOrders();
+                        } catch (e: any) {
+                            Alert.alert('Error', e?.message || 'Could not cancel order. It may already be in progress.');
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
+
     const switchTab = (tab: TabType, index: number) => {
         setActiveTab(tab);
         Animated.spring(tabIndicator, {
@@ -79,6 +104,8 @@ export default function MyOrdersScreen() {
     ];
 
     const formatStatus = (status: string) => {
+        if (status === 'invoice_submitted') return 'Awaiting Approval';
+        if (status === 'invoice_approved') return 'Payment Pending';
         return status.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     };
 
@@ -195,6 +222,17 @@ export default function MyOrdersScreen() {
                                     </View>
 
                                     <View style={styles.orderFooter}>
+                                        {activeTab === 'ongoing' && ['pending', 'assigned'].includes(order.status) && (
+                                            <TouchableOpacity
+                                                onPress={(e) => { e.stopPropagation?.(); handleCancelOrder(orderId); }}
+                                                style={styles.cancelBtn}
+                                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                            >
+                                                <Ionicons name="trash-outline" size={14} color="#EF4444" />
+                                                <Text style={styles.cancelBtnText}>Cancel</Text>
+                                            </TouchableOpacity>
+                                        )}
+                                        <View style={{ flex: 1 }} />
                                         <Text style={styles.viewDetails}>View Details</Text>
                                         <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />
                                     </View>
@@ -357,5 +395,19 @@ const styles = StyleSheet.create({
         fontSize: theme.typography.sizes.sm,
         fontWeight: '700',
         color: theme.colors.primary,
+    },
+    cancelBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingVertical: 4,
+        paddingHorizontal: 8,
+        borderRadius: 8,
+        backgroundColor: '#FEF2F2',
+    },
+    cancelBtnText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#EF4444',
     },
 });

@@ -22,10 +22,13 @@ const SCREEN_WIDTH = Dimensions.get('window').width;
 const CARD_GAP = 10;
 const CARD_WIDTH = (SCREEN_WIDTH - 40 - CARD_GAP) / 2;
 
+import { notificationService } from '../../services/notificationService';
+
 export default function HomeScreen() {
     const router = useRouter();
     const { user } = useAppStore();
     const [ongoingOrders, setOngoingOrders] = useState<Order[]>([]);
+    const [unreadCount, setUnreadCount] = useState(0);
     const [defaultAddress, setDefaultAddress] = useState<AddressData | null>(null);
     const [loadError, setLoadError] = useState(false);
     const fadeIn = useRef(new Animated.Value(0)).current;
@@ -34,19 +37,24 @@ export default function HomeScreen() {
     const loadData = async () => {
         try {
             setLoadError(false);
-            const [orders, addr] = await Promise.all([
+            const [orders, addr, notifs] = await Promise.all([
                 orderService.getOrders().catch(() => []),
                 orderService.getDefaultAddress().catch(() => null),
+                notificationService.getNotifications().catch(() => []),
             ]);
             if (Array.isArray(orders)) {
                 setOngoingOrders(orders.filter((o: any) => !['completed', 'cancelled'].includes(o.status)));
             }
             if (addr) setDefaultAddress(addr);
+            if (Array.isArray(notifs)) {
+                setUnreadCount(notifs.filter(n => !n.is_read).length);
+            }
         } catch (e) {
             console.error('Failed to load home data:', e);
             setLoadError(true);
         }
     };
+
 
     useFocusEffect(
         useCallback(() => {
@@ -61,16 +69,10 @@ export default function HomeScreen() {
     const firstName = user?.name ? user.name.split(' ')[0] : 'User';
     const addressText = defaultAddress?.address || 'Set your location';
 
-    const handleNotificationPress = async () => {
-        Alert.alert(
-            'Notifications',
-            'Push notification permissions require a custom development build in Expo SDK 55. Would you like to view your notifications anyway?',
-            [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'View Notifications', onPress: () => router.push('/notification' as any) }
-            ]
-        );
+    const handleNotificationPress = () => {
+        router.push('/notifications-list' as any);
     };
+
 
     return (
         <ScreenContainer scrollable contentContainerStyle={styles.container}>
@@ -89,8 +91,15 @@ export default function HomeScreen() {
                     </View>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.notifBtn} onPress={handleNotificationPress} activeOpacity={0.7}>
-                    <Ionicons name="notifications-outline" size={22} color={theme.colors.primary} />
+                    <Ionicons name="notifications-outline" size={24} color={theme.colors.primary} />
+                    {unreadCount > 0 && (
+                        <View style={styles.premiumBadge}>
+                            <Text style={styles.premiumBadgeText}>NEW</Text>
+                        </View>
+                    )}
                 </TouchableOpacity>
+
+
             </View>
 
             {/* ── Greeting ── */}
@@ -229,6 +238,26 @@ const styles = StyleSheet.create({
     // Top Bar
     topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 52, paddingBottom: 16 },
     notifBtn: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#E8F5E9', alignItems: 'center', justifyContent: 'center', marginLeft: 12 },
+    premiumBadge: {
+        position: 'absolute',
+        top: -4,
+        right: -4,
+        backgroundColor: '#FF3B30',
+        paddingHorizontal: 4,
+        paddingVertical: 1,
+        borderRadius: 6,
+        borderWidth: 1.5,
+        borderColor: '#FFF',
+        minWidth: 26,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    premiumBadgeText: {
+        color: '#FFF',
+        fontSize: 7,
+        fontWeight: '900',
+        letterSpacing: 0.2,
+    },
 
     // Address bar (Header)
     headerAddress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },

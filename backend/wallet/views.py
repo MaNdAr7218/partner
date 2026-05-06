@@ -40,7 +40,7 @@ def get_wallet(request):
     })
 
 
-# TOP-UP REQUEST
+# TOP-UP REQUEST (pending admin approval)
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def topup_request(request):
@@ -64,28 +64,63 @@ def topup_request(request):
     wallet, _ = PartnerWallet.objects.get_or_create(partner=partner)
 
     if method == 'cash':
-        # Cash top-ups are pending admin approval
         WalletTransaction.objects.create(
             wallet=wallet,
             amount=amount,
             transaction_type='credit',
             payment_method='cash',
             status='pending',
-            description='Cash top-up request',
+            description='Cash top-up request (pending admin approval)',
         )
         return Response({"message": "Cash top-up request submitted. Pending admin approval."})
     else:
-        # UPI top-ups with screenshot are also pending until admin approves
         WalletTransaction.objects.create(
             wallet=wallet,
             amount=amount,
             transaction_type='credit',
             payment_method='upi',
             status='pending',
-            description='UPI top-up request',
+            description='UPI top-up request (pending admin approval)',
             screenshot=screenshot,
         )
-        return Response({"message": "UPI top-up request submitted with screenshot. Pending admin approval."})
+        return Response({"message": "UPI top-up request submitted. Pending admin approval."})
+
+
+# DEMO TOP-UP — instantly credits wallet (for MVP demo, no admin approval)
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def demo_topup(request):
+    """Instantly credits dummy money to the partner wallet for demo/MVP purposes."""
+    try:
+        partner = Partner.objects.get(phone=request.user.username)
+    except Partner.DoesNotExist:
+        return Response({"error": "Partner not found"}, status=404)
+
+    amount = request.data.get('amount', 500)
+    try:
+        amount = Decimal(str(amount))
+        if amount <= 0 or amount > 10000:
+            return Response({"error": "Demo top-up must be between ₹1 and ₹10,000"}, status=400)
+    except:
+        return Response({"error": "Invalid amount"}, status=400)
+
+    wallet, _ = PartnerWallet.objects.get_or_create(partner=partner)
+    wallet.balance += amount
+    wallet.save()
+
+    WalletTransaction.objects.create(
+        wallet=wallet,
+        amount=amount,
+        transaction_type='credit',
+        payment_method='demo',
+        status='approved',
+        description=f'Demo top-up ₹{amount} (instant)',
+    )
+
+    return Response({
+        "message": f"₹{amount} added to your wallet instantly!",
+        "balance": float(wallet.balance),
+    })
 
 
 # LEGACY: CREATE WALLET (backward compat)

@@ -33,10 +33,9 @@ def verify_otp(request):
     if not phone or not otp:
         return Response({"error": "Phone number and OTP are required"}, status=400)
         
-    # Basic dummy validation for development
-    # In production, compare with saved OTP.
-    if len(str(otp)) != 4:
-        return Response({"error": "Invalid OTP"}, status=400)
+    # Hardcoded OTP for development
+    if otp != "1234":
+        return Response({"error": "Invalid OTP. Use 1234."}, status=400)
         
     # 1. Get or create Django built-in User (for SimpleJWT)
     user, created = User.objects.get_or_create(username=phone)
@@ -48,12 +47,14 @@ def verify_otp(request):
             defaults={'name': 'Partner User'}
         )
         user_internal_id = partner.id
+        name = partner.name
     else:
         customer, _ = Customer.objects.get_or_create(
             phone=phone,
             defaults={'name': 'Customer User'}
         )
         user_internal_id = customer.id
+        name = customer.name
         
     # Generate JWT tokens for the User
     refresh = RefreshToken.for_user(user)
@@ -62,6 +63,7 @@ def verify_otp(request):
     response_data = {
         "message": "OTP verified",
         "user_id": user_internal_id, # return the specific app model ID
+        "name": name,
         "access_token": str(refresh.access_token),
         "refresh_token": str(refresh)
     }

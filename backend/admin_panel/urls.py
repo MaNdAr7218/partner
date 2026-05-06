@@ -52,6 +52,8 @@ urlpatterns = [
 
     # ── Notifications ────────────────────────────────────────────────────────
     path('notifications/', admin_notifications, name='admin-notifications'),
+    path('notifications/broadcast/', admin_notifications, name='admin-notifications-broadcast'),
+
 
     # ── Wallet ───────────────────────────────────────────────────────────────
     path('wallet/topups/', admin_wallet_topups, name='admin-wallet-topups'),

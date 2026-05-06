@@ -72,6 +72,9 @@ def partner_profile(request):
                 "vehicle_number": v.vehicle_number,
                 "vehicle_model": v.vehicle_model,
                 "rc_number": v.rc_number,
+                "vehicle_image": request.build_absolute_uri(v.vehicle_image.url)
+                if v.vehicle_image
+                else None,
             }
         except PartnerVehicle.DoesNotExist:
             pass
@@ -99,6 +102,9 @@ def partner_profile(request):
                 "license_doc": request.build_absolute_uri(partner.license.url)
                 if partner.license
                 else None,
+                "godown_image": request.build_absolute_uri(partner.godown_image.url)
+                if partner.godown_image
+                else None,
             }
         )
 
@@ -118,6 +124,11 @@ def partner_profile(request):
         partner.godown_address = data["godown_address"]
     if "license_number" in data:
         partner.license_number = data["license_number"]
+    
+    godown_image = request.FILES.get("godown_image")
+    if godown_image:
+        partner.godown_image = godown_image
+
     partner.save()
 
     return Response({"message": "Profile updated"})
@@ -141,6 +152,11 @@ def update_vehicle(request):
         vehicle.vehicle_model = data["vehicle_model"]
     if "rc_number" in data:
         vehicle.rc_number = data["rc_number"]
+    
+    vehicle_image = request.FILES.get("vehicle_image")
+    if vehicle_image:
+        vehicle.vehicle_image = vehicle_image
+
     vehicle.save()
 
     return Response({"message": "Vehicle details updated"})
@@ -159,11 +175,11 @@ def upload_documents(request):
     license_doc = request.FILES.get("license_doc")
 
     if aadhaar_doc:
-        partner.aadhaar_doc = aadhaar_doc
+        partner.aadhaar = aadhaar_doc
     if pan_doc:
         partner.pan_doc = pan_doc
     if license_doc:
-        partner.license_doc = license_doc
+        partner.license = license_doc
 
     # Also update text fields if provided
     data = request.data

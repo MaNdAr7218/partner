@@ -3,7 +3,9 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { authStorage } from "../services/authStorage";
+import { getBaseUrl } from "../services/baseUrl";
 import { View, ActivityIndicator } from "react-native";
+
 
 export default function RootLayout() {
   const router = useRouter();
@@ -22,7 +24,7 @@ export default function RootLayout() {
 
       // We have a token. Let's check partner verification status.
       try {
-        const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://127.0.0.1:8000';
+        const BASE_URL = getBaseUrl();
         const res = await fetch(`${BASE_URL}/api/partners/profile/`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });

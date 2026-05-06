@@ -100,10 +100,20 @@ def dashboard_stats(request):
 
     # Pending orders overall
     pending_orders_count = Order.objects.filter(status='pending').count()
+    completed_orders_count = Order.objects.filter(status='completed').count()
+    cancelled_orders_count = Order.objects.filter(status='cancelled').count()
 
-    # Ongoing = active statuses overall
+    # Scheduled = assigned/accepted but pickup date is > today
+    scheduled_orders_today = Order.objects.filter(
+        status__in=['assigned', 'accepted'],
+        pickup_date__gt=date.today()
+    ).count()
+
+    # Ongoing = active statuses overall + assigned/accepted for today or past
     ongoing_orders = Order.objects.filter(
-        status__in=['assigned', 'on_the_way', 'arrived', 'collecting']
+        Q(status__in=['on_the_way', 'arrived', 'otp_verified', 'collecting', 'invoice_submitted', 'invoice_approved']) |
+        Q(status__in=['assigned', 'accepted'], pickup_date__lte=date.today()) |
+        Q(status__in=['assigned', 'accepted'], pickup_date__isnull=True)
     ).count()
 
     # Pending invoice approvals overall
@@ -162,9 +172,10 @@ def dashboard_stats(request):
     return Response({
         "new_orders_today": new_orders_period,
         "pending_orders": pending_orders_count,
+        "scheduled_orders_today": scheduled_orders_today,
         "ongoing_orders": ongoing_orders,
-        "completed_orders": completed_period,
-        "cancelled_orders": cancelled_period,
+        "completed_orders": completed_orders_count,
+        "cancelled_orders": cancelled_orders_count,
         "live_partners": live_partners,
         "pending_invoice_approvals": pending_invoice_approvals,
         "today_revenue": float(period_revenue),
@@ -240,8 +251,10 @@ def admin_orders(request):
     for order in qs:
         items = list(order.orderitem_set.values('id', 'scrap_type', 'weight', 'price_per_kg', 'total_price'))
         address_text = ""
+        city = "Belagavi"
         if order.address:
             address_text = order.address.address or ""
+            city = order.address.city or "Belagavi"
         elif order.latitude and order.longitude:
             address_text = f"Lat: {order.latitude}, Lng: {order.longitude}"
 
@@ -260,6 +273,7 @@ def admin_orders(request):
             "created_at": order.created_at,
             "address_text": address_text,
             "pickup_address": address_text,
+            "city": city,
             "latitude": order.latitude,
             "longitude": order.longitude,
             "items": items,
@@ -322,39 +336,13 @@ def admin_approve_invoice(request, order_id):
         return Response({"error": f"Cannot approve. Current status: {order.status}"}, status=400)
 
     with transaction.atomic():
-        # Get partner wallet
-        wallet, created = PartnerWallet.objects.get_or_create(partner=order.assigned_partner)
-        commission = Decimal(order.commission or 0)
-
-        if wallet.balance < commission:
-            return Response({
-                "error": f"Insufficient partner wallet balance. Required: {commission}, Available: {wallet.balance}"
-            }, status=400)
-
-        # Deduct commission
-        wallet.balance -= commission
-        wallet.save()
-
-        # Record transaction
-        WalletTransaction.objects.create(
-            wallet=wallet,
-            amount=commission,
-            transaction_type='debit',
-            payment_method='commission',
-            description=f"Commission for order #{order.order_id}",
-            status='approved',
-            order=order
-        )
-
         order.admin_approved = True
-        order.status = 'completed'
-        order.completed_at = timezone.now()
+        order.status = 'invoice_approved'
         order.save()
 
     return Response({
-        "message": "Invoice approved, commission deducted, and order completed.",
+        "message": "Invoice approved. Waiting for partner payment confirmation.",
         "order_id": order_id,
-        "wallet_balance": float(wallet.balance)
     })
 
 
@@ -593,12 +581,48 @@ def admin_customers(request):
 
 
 # ─── REST: Notifications (Admin broadcast) ──────────────────────────────────────
-@api_view(['GET'])
+@api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 def admin_notifications(request):
-    """GET /api/v1/admin/notifications/"""
+    """
+    GET /api/v1/admin/notifications/
+    POST /api/v1/admin/notifications/ (or broadcast/)
+    """
+    from notifications.models import Notification
+    from django.contrib.auth.models import User
+    from accounts.models import Customer
+    from partners.models import Partner
+
+    if request.method == 'POST':
+        # Handle Sending
+        target = request.data.get('target') or request.data.get('recipient_type')
+        title = request.data.get('title')
+        message = request.data.get('message') or request.data.get('body')
+        
+        if not title or not message:
+            return Response({"error": "Title and message are required"}, status=400)
+
+        users_to_notify = []
+        if target == 'all' or target == 'all_users':
+            users_to_notify = User.objects.all()
+        elif target == 'all_customers':
+            customer_phones = list(Customer.objects.values_list('phone', flat=True))
+            users_to_notify = User.objects.filter(username__in=customer_phones)
+        elif target == 'all_partners':
+            partner_phones = list(Partner.objects.values_list('phone', flat=True))
+            users_to_notify = User.objects.filter(username__in=partner_phones)
+        else:
+            # Maybe a specific user if recipient_id was provided
+            recipient_id = request.data.get('recipient_id')
+            if recipient_id:
+                users_to_notify = User.objects.filter(id=recipient_id)
+
+        notifs = [Notification(user=u, title=title, body=message) for u in users_to_notify]
+        Notification.objects.bulk_create(notifs)
+        
+        return Response({"message": f"Sent to {len(notifs)} users"})
+
     try:
-        from notifications.models import Notification
         notifs = Notification.objects.select_related('user').order_by('-created_at')[:100]
         data = [{
             "id": n.id,
@@ -611,6 +635,7 @@ def admin_notifications(request):
         return Response(data)
     except Exception as e:
         return Response({"error": str(e), "message": "Notifications module not available"}, status=200)
+
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])

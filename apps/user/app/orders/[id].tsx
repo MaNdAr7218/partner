@@ -68,6 +68,8 @@ export default function OrderDetailsScreen() {
             case 'on_the_way': return { color: theme.colors.primary, bg: theme.colors.primaryLight, icon: 'bicycle' as const, label: 'On The Way' };
             case 'arrived': return { color: theme.colors.primary, bg: theme.colors.primaryLight, icon: 'location' as const, label: 'Arrived' };
             case 'collecting': return { color: theme.colors.primary, bg: theme.colors.primaryLight, icon: 'cube' as const, label: 'Collecting' };
+            case 'invoice_submitted': return { color: theme.colors.primary, bg: theme.colors.primaryLight, icon: 'receipt' as const, label: 'Invoice Submitted' };
+            case 'invoice_approved': return { color: theme.colors.primary, bg: theme.colors.primaryLight, icon: 'checkmark-circle' as const, label: 'Invoice Approved' };
             default: return { color: theme.colors.primary, bg: theme.colors.primaryLight, icon: 'time' as const, label: 'Pending' };
         }
     };
@@ -134,7 +136,7 @@ export default function OrderDetailsScreen() {
                 </View>
 
                 {/* OTP Section */}
-                {order.otp && !['completed', 'cancelled'].includes(String(order.status).toLowerCase()) && (
+                {order.otp && !['completed', 'cancelled', 'invoice_submitted', 'invoice_approved'].includes(String(order.status).toLowerCase()) && (
                     <View style={styles.otpCard}>
                         <Text style={styles.otpCardTitle}>Verification PIN</Text>
                         <Text style={styles.otpCardSub}>
@@ -146,7 +148,7 @@ export default function OrderDetailsScreen() {
 
                 {/* Action Buttons */}
                 <View style={styles.actions}>
-                    {['completed', 'invoice_submitted'].includes(String(order.status).toLowerCase()) && (
+                    {['completed', 'invoice_submitted', 'invoice_approved'].includes(String(order.status).toLowerCase()) && (
                         <AppButton
                             title="View Invoice"
                             onPress={() => router.push(`/orders/${id}/invoice` as any)}

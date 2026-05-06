@@ -1,7 +1,13 @@
 import { authStorage } from './authStorage';
 import { router } from 'expo-router';
+import { Platform } from 'react-native';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://127.0.0.1:8000';
+// On web (browser), always use localhost — the env IP only works from a phone on LAN
+const BASE_URL =
+  Platform.OS === 'web'
+    ? 'http://localhost:8000'
+    : (process.env.EXPO_PUBLIC_API_URL || 'http://127.0.0.1:8000');
+
 
 // Mutex to prevent multiple simultaneous refresh attempts
 let isRefreshing = false;

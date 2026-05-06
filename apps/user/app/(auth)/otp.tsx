@@ -8,9 +8,11 @@ import { ScreenContainer } from '../../components/ScreenContainer';
 import { useAppStore } from '../../store';
 import { theme } from '../../utils/theme';
 import { authStorage } from '../../services/authStorage';
+import { getBaseUrl } from '../../services/baseUrl';
 
 const OTP_LENGTH = 4;
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
+const BASE_URL = getBaseUrl();
+
 
 export default function OTPScreen() {
     const router = useRouter();
@@ -76,7 +78,7 @@ export default function OTPScreen() {
                 await authStorage.setTokens(data.access_token, data.refresh_token);
                 setUser({
                     phoneNumber: user?.phoneNumber || '',
-                    name: user?.name || '',
+                    name: data.name || user?.name || '',
                     completionPercentage: data.is_profile_complete ? 100 : 30,
                     isProfileComplete: data.is_profile_complete || false,
                 });

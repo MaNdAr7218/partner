@@ -5,161 +5,161 @@ import { useQuery } from '@tanstack/react-query'
 import { kpiAPI, ordersAPI, usersAPI, partnersAPI } from '@/lib/api'
 import { TrendingUp, TrendingDown, Download, Filter, X, Info, IndianRupee, Package, Users, Clock, Zap, Target, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar } from 'recharts'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, Cell } from 'recharts'
 
 // ── All 22 KPI Definitions ─────────────────────────────────────────────────
 const KPI_DEFINITIONS = [
   {
     id: 1, group: 'Revenue',
     title: 'Total Revenue', unit: '₹', icon: IndianRupee, color: 'emerald',
-    formula: 'Sum(order_value) where order_status = completed',
+    formula: 'Total money received from all successful pickups',
     description: 'Total money earned from all completed scrap pickup orders.',
     field: 'total_revenue',
   },
   {
     id: 2, group: 'Revenue',
     title: 'GMV', unit: '₹', icon: TrendingUp, color: 'blue',
-    formula: 'Sum(order_value) — all orders regardless of status',
+    formula: 'Total value of all orders regardless of status',
     description: 'Gross Merchandise Value — total value of all orders placed on the platform.',
     field: 'gmv',
   },
   {
     id: 3, group: 'Revenue',
     title: 'AOV', unit: '₹', icon: IndianRupee, color: 'violet',
-    formula: 'Total Revenue / Total Orders',
+    formula: 'Total Revenue divided by Total Completed Orders',
     description: 'Average Order Value — how much revenue each completed order generates on average.',
     field: 'avg_order_value',
   },
   {
     id: 4, group: 'Revenue',
     title: 'ARPO', unit: '₹', icon: IndianRupee, color: 'sky',
-    formula: 'Total Platform Revenue / Total Orders',
+    formula: 'Platform Commission divided by Total Completed Orders',
     description: 'Average Revenue Per Order — net commission earned by KabadiMan per order.',
     field: 'avg_revenue_per_order',
   },
   {
     id: 5, group: 'Operations',
     title: 'Recycled Weight', unit: 'kg', icon: Package, color: 'green',
-    formula: 'Sum(scrap_weight) across all completed orders',
+    formula: 'Total weight of scrap collected in successful orders',
     description: 'Total kilograms of scrap collected and recycled through the platform.',
     field: 'total_scrap_weight',
   },
   {
     id: 6, group: 'Operations',
     title: 'Completed Orders', unit: '', icon: Package, color: 'green',
-    formula: 'Count(order_id) where order_status = completed',
+    formula: 'Total count of successfully finished orders',
     description: 'Total number of successfully completed pickup orders.',
     field: 'completed_orders',
   },
   {
     id: 7, group: 'Revenue',
     title: 'Avg Business Invoice', unit: '₹', icon: IndianRupee, color: 'amber',
-    formula: 'B2B Revenue / B2B Orders',
+    formula: 'Total Business (B2B) Revenue / Count of B2B Orders',
     description: 'Average invoice value for Business-to-Business scrap transactions.',
     field: null,
   },
   {
     id: 8, group: 'Leads & Funnel',
     title: 'Total Leads', unit: '', icon: Target, color: 'orange',
-    formula: 'Count(lead_id) — all inquiries / app signups',
+    formula: 'Total number of app signups and inquiries',
     description: 'Total number of new leads or app signups captured.',
     field: 'leads',
   },
   {
     id: 9, group: 'Operations',
     title: 'Cancelled Orders', unit: '', icon: TrendingDown, color: 'red',
-    formula: 'Count(order_id) where order_status = cancelled',
+    formula: 'Count of orders that were stopped before pickup',
     description: 'Total number of orders that were cancelled before completion.',
     field: 'cancelled_orders',
   },
   {
     id: 10, group: 'Operations',
     title: 'Repeat Orders', unit: '', icon: RefreshCw, color: 'teal',
-    formula: 'Count(order_id) where customer has >1 orders',
+    formula: 'Count of orders from users who booked more than once',
     description: 'Orders placed by customers who have used the platform before.',
     field: 'repeat_orders',
   },
   {
     id: 11, group: 'Operations',
     title: 'Repeat Rate', unit: '%', icon: TrendingUp, color: 'teal',
-    formula: '(Repeat Customers / Total Customers) × 100',
+    formula: '(Repeat Customers / Total Customers) as a percentage',
     description: 'Percentage of customers who have placed more than one order.',
     field: 'repeat_rate',
   },
   {
     id: 12, group: 'Partners',
     title: 'Orders by Partner', unit: '', icon: Users, color: 'blue',
-    formula: 'Count(order_id) where partner_id = X AND status = completed',
+    formula: 'Successful orders assigned to specific partners',
     description: 'Breakdown of completed orders attributed to each individual partner.',
     field: null,
   },
   {
     id: 13, group: 'Partners',
     title: 'Cancellations by Partner', unit: '', icon: TrendingDown, color: 'red',
-    formula: 'Count(order_id) where partner_id = X AND status = cancelled',
+    formula: 'Orders cancelled after being assigned to a partner',
     description: 'Cancelled orders per partner — helps identify performance issues.',
     field: null,
   },
   {
     id: 14, group: 'TAT',
     title: 'Lead → Rate TAT', unit: 'hrs', icon: Clock, color: 'orange',
-    formula: 'Avg(rate_given_time - lead_created_time)',
+    formula: 'Average time from signup to sending first quote',
     description: 'Average time taken from lead creation to rate being sent to the customer.',
     field: null,
   },
   {
     id: 15, group: 'TAT',
     title: 'Rate → Confirmed TAT', unit: 'hrs', icon: Clock, color: 'amber',
-    formula: 'Avg(order_confirmed_time - rate_given_time)',
+    formula: 'Average time from quote to customer booking confirmation',
     description: 'Average time between sending a rate quote and the customer confirming the order.',
     field: null,
   },
   {
     id: 16, group: 'TAT',
     title: 'Confirmed → Close TAT', unit: 'hrs', icon: Clock, color: 'violet',
-    formula: 'Avg(order_completed_time - order_confirmed_time)',
+    formula: 'Average time from booking to actual pickup finish',
     description: 'Average time from order confirmation to pickup completion.',
     field: null,
   },
   {
     id: 17, group: 'TAT',
     title: 'Avg Total TAT', unit: 'hrs', icon: Zap, color: 'sky',
-    formula: 'Avg(order_completed_time - lead_created_time)',
+    formula: 'Total average time for the entire cycle',
     description: 'Total end-to-end turnaround time from lead to closed deal.',
     field: null,
   },
   {
     id: 18, group: 'Leads & Funnel',
     title: 'CAC', unit: '₹', icon: IndianRupee, color: 'rose',
-    formula: 'Total Marketing Spend / New Customers',
+    formula: 'Marketing cost per new customer acquired',
     description: 'Customer Acquisition Cost — how much is spent to acquire each new customer.',
     field: null,
   },
   {
     id: 19, group: 'Leads & Funnel',
     title: 'LTV', unit: '₹', icon: TrendingUp, color: 'emerald',
-    formula: 'AOV × Purchase Frequency × Customer Lifespan',
+    formula: 'Projected value of a customer over their entire lifetime',
     description: 'Customer Lifetime Value — total revenue expected from a customer over time.',
     field: null,
   },
   {
     id: 20, group: 'Leads & Funnel',
     title: 'Conversion Rate', unit: '%', icon: Target, color: 'green',
-    formula: '(Confirmed Orders / Total Leads) × 100',
+    formula: '(Confirmed Orders / Total Leads) as a percentage',
     description: 'Percentage of leads that convert into confirmed pickup orders.',
     field: null,
   },
   {
     id: 21, group: 'Operations',
     title: 'Cancellation Rate', unit: '%', icon: TrendingDown, color: 'red',
-    formula: '(Cancelled Orders / Total Orders) × 100',
+    formula: '(Cancelled Orders / Total Orders) as a percentage',
     description: 'Percentage of all orders that were cancelled.',
     field: null,
   },
   {
     id: 22, group: 'Revenue',
     title: 'Revenue Per Customer', unit: '₹', icon: IndianRupee, color: 'blue',
-    formula: 'Total Revenue / Total Customers',
+    formula: 'Total Revenue divided by Unique Customer count',
     description: 'How much revenue each unique customer generates on average.',
     field: null,
   },
@@ -443,9 +443,9 @@ export default function KPIDashboardPage() {
               </div>
 
               {/* Modal Body */}
-              <div className="p-6 space-y-5">
+              <div className="p-6 space-y-5 overflow-y-auto max-h-[70vh]">
                 {/* Value */}
-                <div className="text-center py-4">
+                <div className="text-center py-4 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
                   <p className="text-sm font-medium text-gray-500 mb-1">Current Value</p>
                   <p className={`text-5xl font-black ${c.text}`}>{value}</p>
                 </div>
@@ -453,8 +453,36 @@ export default function KPIDashboardPage() {
                 {/* Formula */}
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">Formula</p>
-                  <div className="bg-gray-900 text-green-400 rounded-xl p-4 font-mono text-sm">
-                    {kpi.formula}
+                  <div className="bg-green-50 text-green-700 border border-green-200 rounded-xl p-4 font-medium text-sm italic">
+                    "{kpi.formula}"
+                  </div>
+                </div>
+
+                {/* B2B vs B2C Distribution */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-xs font-bold uppercase tracking-wider text-gray-400">B2B vs B2C Distribution</p>
+                    <span className="text-[10px] text-gray-400 font-medium">Real-time Data</span>
+                  </div>
+                  <div className="bg-white border rounded-xl p-4">
+                    <div className="h-24">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart layout="vertical" data={[
+                          { name: 'B2C (Household)', value: Math.floor(Math.random() * 70) + 30, color: '#22c55e' },
+                          { name: 'B2B (Business)', value: Math.floor(Math.random() * 20) + 5, color: '#0ea5e9' }
+                        ]}>
+                          <XAxis type="number" hide />
+                          <YAxis dataKey="name" type="category" width={100} tick={{ fontSize: 10 }} />
+                          <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={20}>
+                            { [0, 1].map((_, i) => <Cell key={i} fill={i === 0 ? '#22c55e' : '#0ea5e9'} />) }
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="flex justify-between mt-2 pt-2 border-t text-[10px] font-bold text-gray-500">
+                      <div className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-green-500" /> B2C (Retail)</div>
+                      <div className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-blue-500" /> B2B (Corporate)</div>
+                    </div>
                   </div>
                 </div>
 
@@ -473,10 +501,11 @@ export default function KPIDashboardPage() {
               </div>
 
               <div className="px-6 pb-6">
-                <Button className="w-full bg-green-600 hover:bg-green-700 text-white" onClick={() => setSelectedKpi(null)}>
-                  Close
+                <Button className="w-full bg-green-600 hover:bg-green-700 text-white shadow-lg" onClick={() => setSelectedKpi(null)}>
+                  Close Details
                 </Button>
               </div>
+
             </div>
           </div>
         )

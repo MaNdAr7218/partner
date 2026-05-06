@@ -69,11 +69,12 @@ export const partnerService = {
   },
 
   // Update partner profile
-  async updateProfile(data: Record<string, any>) {
+  async updateProfile(data: any) {
     try {
+      const isFormData = data instanceof FormData;
       return await apiClient('/api/partners/profile/', {
         method: 'PUT',
-        body: JSON.stringify(data),
+        body: isFormData ? data : JSON.stringify(data),
       });
     } catch (error) {
       console.error("ERROR updating profile:", error);
@@ -82,11 +83,12 @@ export const partnerService = {
   },
 
   // Update vehicle details
-  async updateVehicle(data: Record<string, any>) {
+  async updateVehicle(data: any) {
     try {
+      const isFormData = data instanceof FormData;
       return await apiClient('/api/partners/vehicle/', {
         method: 'PUT',
-        body: JSON.stringify(data),
+        body: isFormData ? data : JSON.stringify(data),
       });
     } catch (error) {
       console.error("ERROR updating vehicle:", error);

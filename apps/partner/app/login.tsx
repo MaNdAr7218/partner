@@ -1,113 +1,218 @@
-import { View, Text, TextInput, StyleSheet, TouchableOpacity } from "react-native";
-import { useState } from "react";
-import { router } from "expo-router";
-import { Theme } from "../constants/theme";
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Image, StyleSheet, Text, TextInput, TouchableOpacity, View, ScrollView } from 'react-native';
 
+export default function LoginScreen() {
+    const router = useRouter();
+    const [phone, setPhone] = useState('');
+    const [error, setError] = useState('');
+    const fadeIn = useRef(new Animated.Value(0)).current;
 
-export default function Login() {
-  const [phone, setPhone] = useState("");
+    useEffect(() => {
+        Animated.timing(fadeIn, { toValue: 1, duration: 500, useNativeDriver: true }).start();
+    }, [fadeIn]);
 
-  const handleOTP = () => {
-    if (phone.length !== 10) return alert("Enter valid number");
-    router.push({ pathname: "/otp", params: { phone } });
-  };
+    const handleLogin = () => {
+        const cleaned = phone.replace(/\D/g, '');
+        if (cleaned.length !== 10) {
+            setError('Enter a valid 10-digit mobile number');
+            return;
+        }
+        setError('');
+        router.push({ pathname: "/otp", params: { phone: cleaned } });
+    };
 
-  return (
-    <View style={styles.container}>
-      {/* Logo */}
-      <View style={styles.logoCircle}>
-        <Text style={styles.logoIcon}>♻️</Text>
-      </View>
-      <Text style={styles.title}>Kabadi Man</Text>
-      <Text style={styles.subtitle}>Partner App</Text>
+    return (
+        <ScrollView style={styles.container} contentContainerStyle={{ flexGrow: 1 }} bounces={false}>
+            <LinearGradient
+                colors={['#10b981', '#059669']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.header}
+            >
+                <View style={styles.decor1} />
+                <View style={styles.decor2} />
+                <Image
+                    source={require('../assets/images/kabadi_man_logo_dark.png')}
+                    style={styles.logo}
+                    resizeMode="contain"
+                />
+                <Text style={styles.brandTitle}>KABADI MAN</Text>
+                <Text style={styles.tagline}>PARTNER APP</Text>
+            </LinearGradient>
 
-      {/* Card */}
-      <View style={styles.card}>
-        <Text style={styles.label}>Login with Phone</Text>
+            <Animated.View style={[styles.formCard, { opacity: fadeIn }]}>
+                <Text style={styles.formTitle}>LOGIN</Text>
+                <Text style={styles.formSubtitle}>Enter your mobile number to continue</Text>
 
-        <View style={styles.inputRow}>
-          <Text style={styles.prefix}>+91</Text>
-          <TextInput
-            placeholder="Enter phone number"
-            keyboardType="number-pad"
-            maxLength={10}
-            style={styles.input}
-            value={phone}
-            onChangeText={setPhone}
-          />
-        </View>
+                <View style={styles.inputWrapper}>
+                    <View style={styles.prefix}>
+                        <Text style={styles.flag}>🇮🇳</Text>
+                        <Text style={styles.prefixText}>+91</Text>
+                    </View>
+                    <TextInput
+                        style={styles.input}
+                        placeholder="Mobile Number"
+                        keyboardType="phone-pad"
+                        maxLength={10}
+                        value={phone}
+                        onChangeText={(text) => { setPhone(text); setError(''); }}
+                        placeholderTextColor="#9ca3af"
+                    />
+                </View>
 
-        <TouchableOpacity style={styles.button} onPress={handleOTP}>
-          <Text style={styles.buttonText}>Get OTP</Text>
-        </TouchableOpacity>
+                {!!error && (
+                    <View style={styles.errorRow}>
+                        <Ionicons name="alert-circle" size={14} color="#ef4444" />
+                        <Text style={styles.errorText}>{error}</Text>
+                    </View>
+                )}
 
-        <Text style={styles.terms}>
-          By continuing, you agree to our Terms & Privacy Policy
-        </Text>
-      </View>
-    </View>
-  );
+                <TouchableOpacity style={styles.button} onPress={handleLogin}>
+                    <Text style={styles.buttonText}>GET OTP →</Text>
+                </TouchableOpacity>
+            </Animated.View>
+        </ScrollView>
+    );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Theme.background,
-    alignItems: "center",
-    paddingTop: 80,
-  },
-
-  logoCircle: {
-    backgroundColor: Theme.primary,
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 10,
-  },
-
-  logoIcon: { fontSize: 30 },
-
-  title: { fontSize: 28, fontWeight: "bold", color: Theme.text },
-  subtitle: { color: Theme.gray, marginBottom: 30 },
-
-  card: {
-    backgroundColor: Theme.card,
-    width: "90%",
-    borderRadius: 16,
-    padding: 20,
-  },
-
-  label: { fontWeight: "600", marginBottom: 10, color: Theme.text },
-
-  inputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: Theme.border,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    marginBottom: 15,
-  },
-
-  prefix: { marginRight: 8, color: Theme.gray },
-
-  input: { flex: 1, height: 45 },
-
-  button: {
-    backgroundColor: Theme.primary,
-    padding: 14,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-
-  buttonText: { color: "#fff", fontWeight: "bold" },
-
-  terms: {
-    textAlign: "center",
-    fontSize: 12,
-    color: Theme.gray,
-    marginTop: 10,
-  },
+    container: {
+        flex: 1,
+        backgroundColor: '#f3f4f6',
+    },
+    header: {
+        paddingTop: 80,
+        paddingBottom: 60,
+        paddingHorizontal: 24,
+        alignItems: 'center',
+        overflow: 'hidden',
+    },
+    decor1: {
+        position: 'absolute',
+        width: 180,
+        height: 180,
+        borderRadius: 90,
+        backgroundColor: 'rgba(255,255,255,0.06)',
+        top: -40,
+        right: -40,
+    },
+    decor2: {
+        position: 'absolute',
+        width: 100,
+        height: 100,
+        borderRadius: 50,
+        backgroundColor: 'rgba(255,255,255,0.04)',
+        bottom: 20,
+        left: -20,
+    },
+    logo: {
+        width: 80,
+        height: 80,
+        borderRadius: 20,
+        marginBottom: 20,
+    },
+    brandTitle: {
+        fontSize: 24,
+        fontWeight: '800',
+        color: '#ffffff',
+        letterSpacing: 3,
+        textTransform: 'uppercase',
+    },
+    tagline: {
+        fontSize: 14,
+        color: 'rgba(255,255,255,0.85)',
+        marginTop: 4,
+        letterSpacing: 1.5,
+        fontWeight: '600',
+        textTransform: 'uppercase',
+    },
+    formCard: {
+        flex: 1,
+        backgroundColor: '#ffffff',
+        borderTopLeftRadius: 20,
+        borderTopRightRadius: 20,
+        padding: 24,
+        paddingTop: 40,
+        marginTop: -20,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 10,
+        elevation: 10,
+    },
+    formTitle: {
+        fontSize: 20,
+        fontWeight: '700',
+        color: '#111827',
+        marginBottom: 4,
+        textTransform: 'uppercase',
+        letterSpacing: 1,
+    },
+    formSubtitle: {
+        fontSize: 14,
+        color: '#6b7280',
+        marginBottom: 24,
+    },
+    inputWrapper: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderWidth: 1.5,
+        borderColor: '#e5e7eb',
+        borderRadius: 12,
+        backgroundColor: '#ffffff',
+        overflow: 'hidden',
+    },
+    prefix: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        borderRightWidth: 1,
+        borderRightColor: '#e5e7eb',
+        height: 54,
+        gap: 6,
+    },
+    flag: {
+        fontSize: 18,
+    },
+    prefixText: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: '#111827',
+    },
+    input: {
+        flex: 1,
+        height: 54,
+        paddingHorizontal: 20,
+        fontSize: 18,
+        fontWeight: '600',
+        color: '#111827',
+        letterSpacing: 1,
+    },
+    errorRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginTop: 8,
+    },
+    errorText: {
+        fontSize: 14,
+        color: '#ef4444',
+        fontWeight: '500',
+    },
+    button: {
+        backgroundColor: '#10b981',
+        paddingVertical: 16,
+        borderRadius: 12,
+        alignItems: 'center',
+        marginTop: 24,
+    },
+    buttonText: {
+        color: '#ffffff',
+        fontSize: 16,
+        fontWeight: '700',
+        letterSpacing: 1,
+    },
 });

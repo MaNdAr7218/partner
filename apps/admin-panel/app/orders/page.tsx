@@ -4,13 +4,13 @@ import React, { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { ordersAPI, partnersAPI } from '@/lib/api'
+import { ordersAPI, partnersAPI, invoicesAPI } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { 
   Package, Clock, CheckCircle, TruckIcon, MapPin, 
   User, RefreshCw, AlertCircle, Phone, MoreHorizontal, ArrowLeft,
-  Calendar, FileText, IndianRupee, Search, Download, CheckCircle2, XCircle
+  Calendar, FileText, IndianRupee, Search, Download, CheckCircle2, XCircle, X
 } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart as RechartsPieChart, Pie, Cell } from 'recharts'
 
@@ -26,13 +26,15 @@ const STATUS_CONFIG: Record<string, { label: string; variant: string; color: str
   cancelled:      { label: 'Cancelled',       variant: 'destructive', color: '#ef4444' },
 }
 
-const FILTERS = ['all', 'pending', 'assigned', 'on_the_way', 'arrived', 'completed', 'cancelled']
+const FILTERS = ['all', 'pending', 'assigned', 'on_the_way', 'arrived', 'completed', 'cancelled', 'scheduled', 'ongoing']
+
 
 export default function OrdersPage() {
   const searchParams = useSearchParams()
   const initialFilter = searchParams.get('filter') || 'all'
   const [filter, setFilter] = useState(FILTERS.includes(initialFilter) ? initialFilter : 'all')
   const [selectedOrder, setSelectedOrder] = useState<any>(null)
+  const [selectedInvoice, setSelectedInvoice] = useState<any>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -86,10 +88,20 @@ export default function OrdersPage() {
   })
   
   const cancelMutation = useMutation({
-    mutationFn: (orderId: number) => ordersAPI.cancelOrder(orderId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] })
-    }
+    mutationFn: (id: number) => ordersAPI.cancelOrder(id),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin-orders'] }); alert("Order cancelled successfully") }
+  })
+
+  const approveMutation = useMutation({
+    mutationFn: (id: number) => invoicesAPI.approveInvoice(id),
+    onSuccess: () => { 
+      queryClient.invalidateQueries({ queryKey: ['admin-orders'] }) 
+      alert("✅ Invoice approved successfully!")
+      setSelectedInvoice(null)
+    },
+    onError: (err: any) => {
+      alert(`❌ ${err?.response?.data?.error || 'Approval failed'}`)
+    },
   })
 
   const createMutation = useMutation({
@@ -117,10 +129,22 @@ export default function OrdersPage() {
     title = "New Orders Today"
     description = "Orders created today (including future pickups)"
     orders = rawOrders.filter(o => o.status === 'pending')
+  } else if (filter === 'scheduled') {
+    title = "Scheduled Orders"
+    description = "Assigned orders with a future pickup date"
+    const today = new Date().toISOString().split('T')[0]
+    orders = rawOrders.filter(o => ['assigned', 'accepted'].includes(o.status) && o.pickup_date && o.pickup_date > today)
   } else if (filter === 'assigned' || filter === 'ongoing') {
     title = "Ongoing Orders Today"
-    description = "Orders in progress (on-the-way / arrived)"
-    orders = rawOrders.filter(o => ['assigned', 'accepted', 'on_the_way', 'arrived', 'otp_verified'].includes(o.status))
+    description = "Orders assigned and in progress today"
+    const today = new Date().toISOString().split('T')[0]
+    orders = rawOrders.filter(o => {
+      if (['on_the_way', 'arrived', 'otp_verified', 'collecting', 'invoice_submitted', 'invoice_approved'].includes(o.status)) return true;
+      if (['assigned', 'accepted'].includes(o.status)) {
+        return !o.pickup_date || o.pickup_date <= today;
+      }
+      return false;
+    })
   } else if (filter === 'completed') {
     title = "Completed Orders Today"
     description = "Orders completed in the last 24 hours"
@@ -163,9 +187,13 @@ export default function OrdersPage() {
     }
   }
 
-  const openInvoiceModal = (order: any) => {
+  const openDetailsModal = (order: any) => {
     setSelectedOrder(order)
     setIsModalOpen(true)
+  }
+
+  const openInvoiceModal = (order: any) => {
+    setSelectedInvoice(order)
   }
 
   const totalOrders = orders.length
@@ -459,7 +487,7 @@ export default function OrdersPage() {
                     
                     {(filter === 'pending' || filter === 'assigned' || filter === 'ongoing' || filter === 'all') && (
                       <td className="px-6 py-4">
-                        <div className="font-medium text-gray-900">Bangalore</div>
+                        <div className="font-medium text-gray-900">{order.city || 'Belagavi'}</div>
                         <div className="text-xs text-gray-500 truncate max-w-[150px]">{order.pickup_address}</div>
                       </td>
                     )}
@@ -553,7 +581,7 @@ export default function OrdersPage() {
                             </>
                           ) : (
                             <>
-                              <DropdownMenuItem onClick={() => openInvoiceModal(order)} className="cursor-pointer">
+                              <DropdownMenuItem onClick={() => openDetailsModal(order)} className="cursor-pointer">
                                 <CheckCircle className="h-4 w-4 mr-2 text-gray-500" /> View Details
                               </DropdownMenuItem>
                               {order.status === 'pending' && (
@@ -785,6 +813,143 @@ export default function OrdersPage() {
                 {createMutation.isPending ? 'Creating...' : 'Create Order'}
               </Button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Invoice Details Modal */}
+      {selectedInvoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in duration-200 flex flex-col max-h-[90vh]">
+            
+            {/* Modal Header */}
+            <div className="flex justify-between items-center p-6 border-b shrink-0">
+              <h2 className="text-xl font-bold text-gray-900">Invoice Details - INV{String(selectedInvoice.order_id).padStart(5, '0')}</h2>
+              <button onClick={() => setSelectedInvoice(null)} className="text-gray-400 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 transition-colors">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            
+            {/* Modal Body (Scrollable) */}
+            <div className="p-6 overflow-y-auto">
+              {/* Info Grid */}
+              <div className="grid grid-cols-2 gap-6 mb-8">
+                <div>
+                  <p className="text-sm text-gray-500 mb-1">Order ID</p>
+                  <p className="font-medium text-gray-900">KM{String(selectedInvoice.order_id).padStart(5, '0')}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-500 mb-1">Status</p>
+                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${selectedInvoice.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                    {selectedInvoice.status === 'completed' ? 'approved' : 'pending'}
+                  </span>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-500 mb-1">Customer</p>
+                  <p className="font-medium text-gray-900">{selectedInvoice.customer_name || 'N/A'}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-500 mb-1">Partner</p>
+                  <p className="font-medium text-gray-900">{selectedInvoice.partner_name || 'N/A'}</p>
+                </div>
+              </div>
+
+              {/* Customer Invoice Table */}
+              <div className="mb-8">
+                <h3 className="font-bold text-gray-900 mb-4 border-b pb-2">Customer Invoice</h3>
+                <table className="w-full text-sm">
+                  <thead className="text-gray-500 border-b">
+                    <tr>
+                      <th className="py-2 font-medium text-left">Material</th>
+                      <th className="py-2 font-medium text-right">Qty</th>
+                      <th className="py-2 font-medium text-right">Rate</th>
+                      <th className="py-2 font-medium text-right">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {selectedInvoice.items?.map((item: any, i: number) => (
+                      <tr key={`cust-${i}`}>
+                        <td className="py-3 text-gray-900">{item.scrap_type}</td>
+                        <td className="py-3 text-gray-900 text-right">{item.weight} kg</td>
+                        <td className="py-3 text-gray-900 text-right">₹{item.price_per_kg}</td>
+                        <td className="py-3 text-gray-900 text-right font-medium">₹{item.total_price}</td>
+                      </tr>
+                    ))}
+                    {(!selectedInvoice.items || selectedInvoice.items.length === 0) && (
+                      <tr><td colSpan={4} className="py-3 text-center text-gray-500">No items recorded</td></tr>
+                    )}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colSpan={3} className="py-4 font-bold text-gray-900">Total</td>
+                      <td className="py-4 font-bold text-gray-900 text-right">₹{selectedInvoice.customer_amount || 0}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              {/* Partner Invoice Table */}
+              <div className="mb-6">
+                <h3 className="font-bold text-gray-900 mb-4 border-b pb-2">Partner Invoice</h3>
+                <table className="w-full text-sm">
+                  <thead className="text-gray-500 border-b">
+                    <tr>
+                      <th className="py-2 font-medium text-left">Material</th>
+                      <th className="py-2 font-medium text-right">Qty</th>
+                      <th className="py-2 font-medium text-right">Rate (Est.)</th>
+                      <th className="py-2 font-medium text-right">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {selectedInvoice.items?.map((item: any, i: number) => {
+                      // We don't have separate partner rate in the DB structure currently, 
+                      // so we approximate or use the exact total_price split evenly to match partner_amount
+                      const itemRatio = (item.total_price || 0) / (selectedInvoice.customer_amount || 1)
+                      const partnerEstTotal = (selectedInvoice.partner_amount || 0) * itemRatio
+                      const partnerEstRate = partnerEstTotal / (item.weight || 1)
+                      
+                      return (
+                        <tr key={`part-${i}`}>
+                          <td className="py-3 text-gray-900">{item.scrap_type}</td>
+                          <td className="py-3 text-gray-900 text-right">{item.weight} kg</td>
+                          <td className="py-3 text-gray-900 text-right">₹{partnerEstRate.toFixed(1)}</td>
+                          <td className="py-3 text-gray-900 text-right font-medium">₹{partnerEstTotal.toFixed(0)}</td>
+                        </tr>
+                      )
+                    })}
+                    {(!selectedInvoice.items || selectedInvoice.items.length === 0) && (
+                      <tr><td colSpan={4} className="py-3 text-center text-gray-500">No items recorded</td></tr>
+                    )}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colSpan={3} className="py-4 font-bold text-gray-900">Total</td>
+                      <td className="py-4 font-bold text-gray-900 text-right">₹{selectedInvoice.partner_amount || 0}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-6 bg-green-50 border-t shrink-0 flex justify-between items-center">
+              <span className="font-bold text-green-800">Commission (Partner - Customer)</span>
+              <span className="text-2xl font-bold text-green-600">₹{selectedInvoice.commission || 0}</span>
+            </div>
+            
+            {/* Admin Actions */}
+            {selectedInvoice.status === 'invoice_submitted' && (
+              <div className="p-4 bg-white border-t flex justify-end gap-3 shrink-0">
+                <Button variant="outline" onClick={() => setSelectedInvoice(null)}>Cancel</Button>
+                <Button 
+                  className="bg-green-600 hover:bg-green-700 text-white" 
+                  onClick={() => approveMutation.mutate(selectedInvoice.order_id)}
+                  disabled={approveMutation.isPending}
+                >
+                  {approveMutation.isPending ? 'Approving...' : 'Approve Invoice'}
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       )}

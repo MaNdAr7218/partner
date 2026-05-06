@@ -50,7 +50,10 @@ let onError: ErrorCallback | null = null;
  * Returns true if granted, false otherwise.
  */
 export async function requestLocationPermission(): Promise<boolean> {
-  if (!ExpoLocation) return false;
+  if (!ExpoLocation) {
+    // On web, pretend permission is granted so the flow isn't blocked
+    return true;
+  }
 
   const { status } = await ExpoLocation.requestForegroundPermissionsAsync();
   if (status !== 'granted') {

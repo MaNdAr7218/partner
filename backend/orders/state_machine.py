@@ -8,7 +8,8 @@ ALLOWED_TRANSITIONS = {
     "on_the_way": ["arrived", "pending"],
     "arrived": ["collecting"],
     "collecting": ["invoice_submitted"],
-    "invoice_submitted": ["completed"],
+    "invoice_submitted": ["invoice_approved"],
+    "invoice_approved": ["completed"],
     "completed": [],
     "cancelled": [],
 }
