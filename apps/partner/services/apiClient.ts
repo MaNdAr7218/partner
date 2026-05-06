@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
 const BASE_URL =
   Platform.OS === 'web'
     ? 'http://localhost:8000'
-    : (process.env.EXPO_PUBLIC_API_URL || 'http://127.0.0.1:8000');
+    : (process.env.EXPO_PUBLIC_API_URL || 'http://10.121.69.138:8000');
 
 
 // Mutex to prevent multiple simultaneous refresh attempts

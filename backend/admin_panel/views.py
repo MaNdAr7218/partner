@@ -316,7 +316,34 @@ def admin_assign_partner(request, order_id):
     order.status = 'assigned'
     order.save()
 
+    # ── SEND NOTIFICATIONS ──
+    from notifications.models import Notification
+    from django.contrib.auth.models import User
+    
+    # Notify Customer
+    try:
+        cust_user = User.objects.get(username=order.phone)
+        Notification.objects.create(
+            user=cust_user,
+            title="Partner Assigned",
+            body=f"Partner {partner.name} has been assigned to your order #{order.order_id}.",
+            notification_type='order_status'
+        )
+    except: pass
+
+    # Notify Partner
+    try:
+        part_user = User.objects.get(username=partner.phone)
+        Notification.objects.create(
+            user=part_user,
+            title="New Order Assigned",
+            body=f"You have been assigned to order #{order.order_id}. Please check your active tasks.",
+            notification_type='order_status'
+        )
+    except: pass
+
     return Response({"message": f"Order {order_id} assigned to {partner.name}", "order_id": order_id})
+
 
 
 # ─── REST: Approve Invoice (Admin) ──────────────────────────────────────────────
@@ -340,10 +367,38 @@ def admin_approve_invoice(request, order_id):
         order.status = 'invoice_approved'
         order.save()
 
+        # ── SEND NOTIFICATIONS ──
+        from notifications.models import Notification
+        from django.contrib.auth.models import User
+
+        # Notify Customer
+        try:
+            cust_user = User.objects.get(username=order.phone)
+            Notification.objects.create(
+                user=cust_user,
+                title="Invoice Approved",
+                body=f"Your invoice for order #{order.order_id} has been approved. The partner will pay you now.",
+                notification_type='invoice_approval'
+            )
+        except: pass
+
+        # Notify Partner
+        try:
+            if order.assigned_partner:
+                part_user = User.objects.get(username=order.assigned_partner.phone)
+                Notification.objects.create(
+                    user=part_user,
+                    title="Invoice Approved",
+                    body=f"Invoice for order #{order.order_id} approved. You can proceed with the payment.",
+                    notification_type='invoice_approval'
+                )
+        except: pass
+
     return Response({
         "message": "Invoice approved. Waiting for partner payment confirmation.",
         "order_id": order_id,
     })
+
 
 
 # ─── REST: Reassign / Reset Order (Admin) ───────────────────────────────────────
@@ -408,7 +463,36 @@ def admin_cancel_order(request, order_id):
 
     order.status = 'cancelled'
     order.save()
+
+    # ── SEND NOTIFICATIONS ──
+    from notifications.models import Notification
+    from django.contrib.auth.models import User
+
+    # Notify Customer
+    try:
+        cust_user = User.objects.get(username=order.phone)
+        Notification.objects.create(
+            user=cust_user,
+            title="Order Cancelled",
+            body=f"Your order #{order.order_id} has been cancelled by the administrator.",
+            notification_type='order_status'
+        )
+    except: pass
+
+    # Notify Partner
+    try:
+        if order.assigned_partner:
+            part_user = User.objects.get(username=order.assigned_partner.phone)
+            Notification.objects.create(
+                user=part_user,
+                title="Order Cancelled",
+                body=f"Order #{order.order_id} has been cancelled by the administrator.",
+                notification_type='order_status'
+            )
+    except: pass
+
     return Response({"message": "Order cancelled"})
+
 
 
 # ─── REST: All Partners (Admin) ─────────────────────────────────────────────────
