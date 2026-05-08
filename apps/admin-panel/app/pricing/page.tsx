@@ -19,7 +19,7 @@ import {
 
 export default function PricingPage() {
   const qc = useQueryClient()
-  const [activeTab, setActiveTab] = useState<'customer' | 'partner'>('customer')
+  const [activeTab, setActiveTab] = useState<'customer' | 'partner' | 'requests'>('customer')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editValue, setEditValue] = useState<string>('')
   const [search, setSearch] = useState('')
@@ -30,6 +30,12 @@ export default function PricingPage() {
     refetchInterval: 30000,
   })
 
+  const { data: priceRequests, isLoading: loadingRequests, refetch: refetchRequests } = useQuery({
+    queryKey: ['admin-price-requests'],
+    queryFn: () => pricingAPI.getPriceRequests(),
+    enabled: activeTab === 'requests',
+  })
+
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) =>
       pricingAPI.updatePricing(id, data),
@@ -37,6 +43,16 @@ export default function PricingPage() {
       qc.invalidateQueries({ queryKey: ['admin-pricing'] })
       setEditingId(null)
       setEditValue('')
+    },
+  })
+
+  const approveMutation = useMutation({
+    mutationFn: ({ id, action }: { id: number; action: 'approve' | 'reject' }) =>
+      pricingAPI.approvePriceRequest(id, action),
+    onSuccess: (data: any, variables) => {
+      qc.invalidateQueries({ queryKey: ['admin-price-requests'] })
+      qc.invalidateQueries({ queryKey: ['admin-pricing'] })
+      alert(variables.action === 'approve' ? 'Price request approved and updated!' : 'Price request rejected.')
     },
   })
 
@@ -117,26 +133,19 @@ export default function PricingPage() {
 
       {/* Segment Control / Tabs */}
       <div className="inline-flex bg-gray-100 p-1 rounded-lg border">
-        <button
-          onClick={() => setActiveTab('customer')}
-          className={`px-6 py-2.5 text-sm font-semibold rounded-md transition-colors ${
-            activeTab === 'customer' 
-              ? 'bg-white text-gray-900 shadow-sm' 
-              : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Customer Pricing
-        </button>
-        <button
-          onClick={() => setActiveTab('partner')}
-          className={`px-6 py-2.5 text-sm font-semibold rounded-md transition-colors ${
-            activeTab === 'partner' 
-              ? 'bg-white text-gray-900 shadow-sm' 
-              : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Partner Pricing
-        </button>
+        {(['customer', 'partner', 'requests'] as const).map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={`px-6 py-2.5 text-sm font-semibold rounded-md transition-colors capitalize ${
+              activeTab === tab 
+                ? 'bg-white text-gray-900 shadow-sm' 
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            {tab === 'requests' ? 'Price Requests' : `${tab} Pricing`}
+          </button>
+        ))}
       </div>
 
       {/* Main Content Card */}
@@ -147,51 +156,99 @@ export default function PricingPage() {
               <DollarSign className="h-6 w-6 text-green-600" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-gray-900">
-                {activeTab === 'customer' ? 'Customer Rates' : 'Partner Rates'}
+              <h2 className="text-xl font-bold text-gray-900 capitalize">
+                {activeTab === 'requests' ? 'Partner Price Requests' : `${activeTab} Rates`}
               </h2>
               <p className="text-sm text-gray-500 mt-0.5">
                 {activeTab === 'customer' 
                   ? 'Global rates applicable to all customers' 
-                  : 'Platform payout rates for registered partners'}
+                  : activeTab === 'partner'
+                  ? 'Platform payout rates for registered partners'
+                  : 'Approve or reject custom price requests from partners'}
               </p>
             </div>
           </div>
           
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <input 
-                type="text" 
-                placeholder="Search materials..." 
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                className="w-full sm:w-64 pl-9 pr-4 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500 transition-shadow"
-              />
+          {activeTab !== 'requests' && (
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <input 
+                  type="text" 
+                  placeholder="Search materials..." 
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  className="w-full sm:w-64 pl-9 pr-4 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500 transition-shadow"
+                />
+              </div>
+              <Button variant="outline" className="bg-white" onClick={exportCSV}>
+                <Download className="h-4 w-4 mr-2" /> Export CSV
+              </Button>
+              <Button className="bg-green-600 hover:bg-green-700 text-white" onClick={() => alert('Add Item feature coming soon to Admin UI. Please use Django Admin for now.')}>
+                <Plus className="h-4 w-4 mr-2" /> Add New Item
+              </Button>
             </div>
-            <Button variant="outline" className="bg-white" onClick={exportCSV}>
-              <Download className="h-4 w-4 mr-2" /> Export CSV
+          )}
+          {activeTab === 'requests' && (
+            <Button variant="outline" size="sm" onClick={() => refetchRequests()} className="gap-2">
+              <RefreshCw className="h-4 w-4" /> Refresh
             </Button>
-            <Button className="bg-green-600 hover:bg-green-700 text-white" onClick={() => alert('Add Item feature coming soon to Admin UI. Please use Django Admin for now.')}>
-              <Plus className="h-4 w-4 mr-2" /> Add New Item
-            </Button>
-          </div>
+          )}
         </div>
 
         <CardContent className="p-0 bg-white">
-          {isLoading ? (
+          {isLoading || (activeTab === 'requests' && loadingRequests) ? (
             <div className="flex items-center justify-center h-64 text-gray-500">
-              <RefreshCw className="animate-spin h-6 w-6 mr-3" /> Loading rates...
+              <RefreshCw className="animate-spin h-6 w-6 mr-3" /> Loading...
             </div>
-          ) : error ? (
-            <div className="p-12 text-center">
-              <AlertCircle className="h-10 w-10 text-red-500 mx-auto mb-3" />
-              <p className="text-red-600 font-medium">Failed to load pricing.</p>
-              <Button variant="outline" className="mt-4" onClick={() => refetch()}>Retry</Button>
-            </div>
-          ) : allItems.length === 0 ? (
-            <div className="p-12 text-center text-gray-500">
-              <p>No materials found matching your criteria.</p>
+          ) : activeTab === 'requests' ? (
+            <div className="overflow-x-auto">
+               <table className="w-full text-sm text-left">
+                <thead className="bg-white border-b text-gray-500">
+                  <tr>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider">Partner</th>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider">Material</th>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider">Current Rate</th>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider">Requested Rate</th>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider">Date</th>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {(priceRequests || []).length === 0 ? (
+                    <tr><td colSpan={6} className="p-12 text-center text-gray-500">No pending price requests.</td></tr>
+                  ) : (
+                    priceRequests.map((req: any) => (
+                      <tr key={req.id} className="hover:bg-gray-50/50 transition-colors">
+                        <td className="px-6 py-4 font-bold text-gray-900">{req.partner_name}</td>
+                        <td className="px-6 py-4 text-gray-600">{req.item_name}</td>
+                        <td className="px-6 py-4 text-gray-500">₹{req.current_price}</td>
+                        <td className="px-6 py-4 font-bold text-green-600">₹{req.requested_price}</td>
+                        <td className="px-6 py-4 text-gray-500 text-xs">
+                          {new Date(req.created_at).toLocaleString()}
+                        </td>
+                        <td className="px-6 py-4 text-right flex items-center justify-end gap-2">
+                          <Button 
+                            size="sm" 
+                            className="bg-green-600 hover:bg-green-700 text-white h-8"
+                            onClick={() => approveMutation.mutate({ id: req.id, action: 'approve' })}
+                          >
+                            Approve
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="destructive" 
+                            className="h-8"
+                            onClick={() => approveMutation.mutate({ id: req.id, action: 'reject' })}
+                          >
+                            Reject
+                          </Button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           ) : (
             <div className="overflow-x-auto">

@@ -10,3 +10,18 @@ export const fetchPrices = async () => {
     return [];
   }
 };
+export const requestPriceUpdate = async (itemId: number, requestedPrice: number) => {
+  try {
+    const data = await apiClient('/api/pricing/request-update/', {
+      method: 'POST',
+      body: JSON.stringify({
+        item_id: itemId,
+        requested_price: requestedPrice,
+      }),
+    });
+    return data;
+  } catch (error) {
+    console.error("Failed to request price update:", error);
+    throw error;
+  }
+};

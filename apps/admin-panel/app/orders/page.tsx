@@ -493,8 +493,8 @@ export default function OrdersPage() {
                     )}
 
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="px-3 py-1 rounded-full text-xs bg-gray-100 text-gray-600 font-medium">
-                        {order.scrap_type || 'Mixed Household'}
+                      <span className="px-3 py-1 rounded-full text-xs bg-gray-100 text-gray-600 font-medium max-w-[200px] block truncate">
+                        {order.scrap_types && order.scrap_types.length > 0 ? order.scrap_types.join(', ') : 'Mixed Household'}
                       </span>
                     </td>
                     
@@ -620,7 +620,7 @@ export default function OrdersPage() {
               <div className="flex items-center gap-3">
                 <h2 className="text-xl font-bold text-gray-900">Order KM{String(selectedOrder.order_id).padStart(5, '0')}</h2>
                 <span className="px-3 py-1 bg-green-50 text-green-700 text-xs font-bold rounded-full border border-green-200">
-                  Completed
+                  {STATUS_CONFIG[selectedOrder.status]?.label || selectedOrder.status}
                 </span>
               </div>
               <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 transition-colors">
@@ -675,6 +675,25 @@ export default function OrdersPage() {
                       <p className="font-semibold text-gray-900">{selectedOrder.time_slot || '10:00 AM - 12:00 PM'}</p>
                     </div>
                   </div>
+                  <div className="flex gap-3 col-span-2">
+                    <Package className="h-5 w-5 text-blue-500 mt-0.5" />
+                    <div>
+                      <p className="text-xs text-gray-500">Scrap Categories</p>
+                      <div className="flex flex-wrap gap-2 mt-1">
+                        {selectedOrder.scrap_types && selectedOrder.scrap_types.length > 0 ? (
+                          selectedOrder.scrap_types.map((type: string, idx: number) => (
+                            <span key={idx} className="px-2 py-1 bg-blue-50 text-blue-700 text-xs font-medium rounded-md border border-blue-100">
+                              {type}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="px-2 py-1 bg-gray-100 text-gray-600 text-xs font-medium rounded-md border border-gray-200">
+                            Mixed Household
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -691,6 +710,20 @@ export default function OrdersPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Uploaded Scrap Images */}
+              {selectedOrder.image_url && (
+                <div>
+                  <p className="text-xs font-bold tracking-wider text-gray-400 uppercase mb-4">Uploaded Scrap Photo</p>
+                  <div className="border border-gray-200 rounded-xl overflow-hidden max-w-sm">
+                    <img 
+                      src={selectedOrder.image_url} 
+                      alt="Scrap item" 
+                      className="w-full h-auto object-cover max-h-[300px]"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

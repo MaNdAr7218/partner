@@ -326,10 +326,10 @@ export default function PartnerProfilePage({ params }: { params: Promise<{ id: s
                         <td className="px-6 py-4 font-mono font-medium text-gray-700">KM{String(o.order_id).padStart(5, '0')}</td>
                         <td className="px-6 py-4 text-gray-600">{new Date(o.pickup_date).toLocaleDateString('en-IN', { month:'short', day:'2-digit', year:'numeric'})}</td>
                         <td className="px-6 py-4 font-medium text-gray-900">{o.customer_name || 'N/A'}</td>
-                        <td className="px-6 py-4 text-gray-600">{o.customer_address?.split(',')[0] || 'Unknown'}</td>
+                        <td className="px-6 py-4 text-gray-600 truncate max-w-[150px]">{o.address_text || o.pickup_address || o.city || 'Unknown'}</td>
                         <td className="px-6 py-4">
-                          <span className="px-2 py-1 rounded-full text-[10px] font-medium bg-gray-100 text-gray-600 border border-gray-200">
-                            Mixed Household
+                          <span className="px-2 py-1 rounded-full text-[10px] font-medium bg-gray-100 text-gray-600 border border-gray-200 max-w-[150px] block truncate">
+                            {o.scrap_types && o.scrap_types.length > 0 ? o.scrap_types.join(', ') : 'Mixed Household'}
                           </span>
                         </td>
                         <td className="px-6 py-4 text-gray-600">{o.items?.reduce((acc: number, i: any) => acc + (parseFloat(i.weight) || 0), 0) || '-'} kg</td>
@@ -342,7 +342,7 @@ export default function PartnerProfilePage({ params }: { params: Promise<{ id: s
                           </span>
                         </td>
                         <td className="px-6 py-4 text-gray-600 whitespace-nowrap">
-                          {o.status === 'completed' ? new Date(o.updated_at).toLocaleDateString('en-IN', { month:'short', day:'2-digit', hour:'2-digit', minute:'2-digit'}) : '-'}
+                          {o.status === 'completed' && o.created_at ? new Date(o.created_at).toLocaleDateString('en-IN', { month:'short', day:'2-digit', hour:'2-digit', minute:'2-digit'}) : '-'}
                         </td>
                       </tr>
                     ))}

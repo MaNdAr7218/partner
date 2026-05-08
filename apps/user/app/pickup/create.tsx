@@ -44,8 +44,17 @@ export default function CreatePickupScreen() {
     const [wantsToDonate, setWantsToDonate] = useState(false);
     const [addresses, setAddresses] = useState<AddressData[]>([]);
     const [selectedAddress, setSelectedAddress] = useState<AddressData | null>(null);
-    const [selectedDate, setSelectedDate] = useState<Date>(new Date(Date.now() + 86400000));
+    const [selectedDate, setSelectedDate] = useState<Date>(new Date());
     const [showDatePicker, setShowDatePicker] = useState(false);
+    
+    // Time slot and Categories state
+    const TIME_SLOTS = ['09:00 AM - 12:00 PM', '12:00 PM - 03:00 PM', '03:00 PM - 06:00 PM', 'Flexible'];
+    const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>('Flexible');
+    const [showTimePicker, setShowTimePicker] = useState(false);
+
+    const SCRAP_CATEGORIES = ['Paper', 'Cardboard', 'Plastic', 'Metal', 'E-Waste', 'Glass', 'Other'];
+    const [selectedScrapTypes, setSelectedScrapTypes] = useState<string[]>([]);
+
     const [donationAmount, setDonationAmount] = useState(30);
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
     const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -55,9 +64,10 @@ export default function CreatePickupScreen() {
 
     const dateOptions = Array.from({ length: 15 }, (_, i) => {
         const d = new Date();
-        d.setDate(d.getDate() + i + 1);
+        d.setDate(d.getDate() + i); // Start from today
         return d;
     });
+
 
     useEffect(() => { detectCity(); }, []);
 
@@ -71,7 +81,12 @@ export default function CreatePickupScreen() {
         setDetectingCity(true);
         try {
             const { status } = await Location.requestForegroundPermissionsAsync();
-            if (status !== 'granted') { setDetectingCity(false); return; }
+            if (status !== 'granted') { 
+                setSelectedCity('Hubli-Dharwad (Default)');
+                setCityUnavailable(false);
+                setDetectingCity(false); 
+                return; 
+            }
             const loc = await Location.getCurrentPositionAsync({});
             const [geo] = await Location.reverseGeocodeAsync({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
             const detectedCity = (geo?.city || geo?.subregion || '').toLowerCase().trim();
@@ -86,9 +101,15 @@ export default function CreatePickupScreen() {
             }
             setCityUnavailable(false); // 🔥 ALWAYS AVAILABLE FOR DEMO
 
-        } catch (e) { console.error('City detection failed:', e); }
-        setDetectingCity(false);
+        } catch (e) { 
+            console.error('City detection failed:', e); 
+            setSelectedCity('Hubli-Dharwad (Demo)');
+            setCityUnavailable(false);
+        } finally {
+            setDetectingCity(false);
+        }
     };
+
 
 
     const loadAddresses = async () => {
@@ -116,9 +137,10 @@ export default function CreatePickupScreen() {
                 customer_name: parsedUser?.firstName || 'User',
                 phone: parsedUser?.phoneNumber || '',
                 pickup_date: selectedDate.toISOString().split('T')[0],
-                time_slot: 'Flexible',
+                time_slot: selectedTimeSlot,
                 payment_method: paymentMethod,
                 images: images,
+                scrap_types: selectedScrapTypes.length > 0 ? selectedScrapTypes : ['Mixed Household']
             };
             if (selectedAddress) {
                 orderData.street = selectedAddress.address;
@@ -286,6 +308,57 @@ export default function CreatePickupScreen() {
                             })}
                         </ScrollView>
                     )}
+
+                    {/* ── Time Slot ── */}
+                    <Text style={s.sectionLabel}>Time slot</Text>
+                    <TouchableOpacity style={s.dateFullCard} onPress={() => setShowTimePicker(!showTimePicker)} activeOpacity={0.8}>
+                        <View style={s.dateFullRow}>
+                            <View style={s.dateIconWrap}>
+                                <Ionicons name="time" size={24} color={theme.colors.primary} />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text style={s.dateDayName}>Select Time</Text>
+                                <Text style={s.dateFormatted}>{selectedTimeSlot}</Text>
+                            </View>
+                            <View style={s.changeBtn}>
+                                <Ionicons name="swap-horizontal" size={16} color={theme.colors.primary} />
+                                <Text style={s.changeText}>Change</Text>
+                            </View>
+                        </View>
+                    </TouchableOpacity>
+                    {showTimePicker && (
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10, marginBottom: 15 }}>
+                            {TIME_SLOTS.map((slot, idx) => {
+                                const isSelected = selectedTimeSlot === slot;
+                                return (
+                                    <TouchableOpacity key={idx} onPress={() => { setSelectedTimeSlot(slot); setShowTimePicker(false); }} 
+                                        style={[s.pmCard, { flex: 1, minWidth: '45%', margin: 0, paddingVertical: 12 }, isSelected && s.pmCardActive]}>
+                                        <Text style={[s.pmLabel, isSelected && { color: theme.colors.primaryDark, textAlign: 'center' }, !isSelected && { textAlign: 'center' }]}>{slot}</Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                    )}
+
+                    {/* ── Scrap Categories ── */}
+                    <Text style={s.sectionLabel}>What are you selling?</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
+                        {SCRAP_CATEGORIES.map((cat, idx) => {
+                            const isSelected = selectedScrapTypes.includes(cat);
+                            return (
+                                <TouchableOpacity key={idx} onPress={() => {
+                                    if (isSelected) {
+                                        setSelectedScrapTypes(prev => prev.filter(c => c !== cat));
+                                    } else {
+                                        setSelectedScrapTypes(prev => [...prev, cat]);
+                                    }
+                                }} style={[s.donateChip, isSelected && s.donateChipActive]}>
+                                    <Text style={[s.donateChipText, isSelected && s.donateChipTextActive]}>{cat}</Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+
 
                     {/* ── Scrap Images (Mandatory) ── */}
                     <Text style={s.sectionLabel}>Upload scrap images <Text style={{ color: theme.colors.error }}>*</Text></Text>

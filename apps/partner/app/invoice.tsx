@@ -140,9 +140,9 @@ export default function InvoiceScreen() {
           (order.items || []).map((item: any, i: number) => (
             <View key={i} style={styles.tableRow}>
               <Text style={[styles.tableCell, { flex: 2, fontWeight: "600" }]}>{item.scrap_type}</Text>
-              <Text style={styles.tableCell}>{item.weight} kg</Text>
-              <Text style={styles.tableCell}>₹{item.price_per_kg}/kg</Text>
-              <Text style={[styles.tableCell, { textAlign: "right", fontWeight: "600" }]}>₹{item.total_price?.toFixed(2)}</Text>
+              <Text style={styles.tableCell}>{Number(item.weight || 0).toFixed(2)} kg</Text>
+              <Text style={styles.tableCell}>₹{Number(item.price_per_kg || 0).toFixed(2)}/kg</Text>
+              <Text style={[styles.tableCell, { textAlign: "right", fontWeight: "600" }]}>₹{Number(item.total_price || 0).toFixed(2)}</Text>
             </View>
           ))
         )}

@@ -6,9 +6,12 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
+  Modal,
+  TextInput,
+  Alert,
 } from "react-native";
 import { Colors } from "../../constants/theme";
-import { fetchPrices } from "../../services/pricingService";
+import { fetchPrices, requestPriceUpdate } from "../../services/pricingService";
 
 type PriceItem = {
   id: number;
@@ -32,6 +35,9 @@ export default function PricingScreen() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<PriceItem | null>(null);
+  const [newPrice, setNewPrice] = useState("");
 
   useEffect(() => {
     loadPrices();
@@ -77,6 +83,26 @@ export default function PricingScreen() {
     return `₹${price}`;
   };
 
+  const handleRequestPriceUpdate = async () => {
+    if (!newPrice || isNaN(Number(newPrice))) {
+      Alert.alert("Invalid Input", "Please enter a valid number.");
+      return;
+    }
+    
+    try {
+      if (!selectedItem) return;
+      await requestPriceUpdate(selectedItem.id, Number(newPrice));
+      Alert.alert(
+        "Request Sent",
+        `Your request to update the price of ${selectedItem?.name} to ₹${newPrice} has been sent to the Admin for approval.`
+      );
+      setEditModalVisible(false);
+      setNewPrice("");
+    } catch (error) {
+      Alert.alert("Error", "Failed to send price update request. Please try again.");
+    }
+  };
+
   if (loading) {
     return (
       <View style={[styles.container, { justifyContent: "center", alignItems: "center" }]}>
@@ -87,9 +113,9 @@ export default function PricingScreen() {
 
   return (
     <ScrollView style={styles.container}>
-      <Text style={styles.header}>Scrap Rates</Text>
+      <Text style={styles.header}>Your Scrap Rates</Text>
       <Text style={styles.subheader}>
-        View current item rates and your margins
+        View and request updates to your current item rates
       </Text>
 
       {categories.length === 0 ? (
@@ -145,17 +171,20 @@ export default function PricingScreen() {
 
                     <View style={styles.ratesContainer}>
                        <View style={styles.rateCol}>
-                         <Text style={styles.rateLabel}>User Price</Text>
-                         <Text style={styles.rateValue}>{uPrice}/{item.price_type}</Text>
+                         <Text style={styles.rateLabel}>Your Price</Text>
+                         <Text style={[styles.rateValue, { color: Colors.light.primary, fontSize: 16 }]}>{pPrice}/{item.price_type}</Text>
                        </View>
-                       <View style={styles.rateCol}>
-                         <Text style={styles.rateLabel}>Partner Price</Text>
-                         <Text style={[styles.rateValue, { color: Colors.light.primary }]}>{pPrice}/{item.price_type}</Text>
-                       </View>
-                       <View style={styles.rateCol}>
-                         <Text style={styles.rateLabel}>Margin</Text>
-                         <Text style={[styles.rateValue, { color: '#10B981' }]}>{marginDisplay}/{item.price_type}</Text>
-                       </View>
+                       
+                       <TouchableOpacity 
+                         style={styles.editBtn}
+                         onPress={() => {
+                           setSelectedItem(item);
+                           setNewPrice(pPriceRaw.toString());
+                           setEditModalVisible(true);
+                         }}
+                       >
+                         <Text style={styles.editBtnText}>✏️ Request Update</Text>
+                       </TouchableOpacity>
                     </View>
                   </View>
                 );
@@ -165,6 +194,49 @@ export default function PricingScreen() {
       )}
 
       <View style={{ height: 30 }} />
+
+      {/* Edit Modal */}
+      <Modal
+        visible={editModalVisible}
+        transparent
+        animationType="fade"
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Request Price Update</Text>
+            <Text style={styles.modalText}>
+              Enter your requested price for <Text style={{fontWeight: 'bold'}}>{selectedItem?.name}</Text>. 
+              Admin will review and approve this.
+            </Text>
+            
+            <View style={styles.inputContainer}>
+              <Text style={styles.currencyPrefix}>₹</Text>
+              <TextInput
+                style={styles.priceInput}
+                keyboardType="numeric"
+                value={newPrice}
+                onChangeText={setNewPrice}
+                placeholder="0.00"
+              />
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity 
+                style={[styles.modalBtn, styles.cancelBtn]} 
+                onPress={() => setEditModalVisible(false)}
+              >
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.modalBtn, styles.submitBtn]} 
+                onPress={handleRequestPriceUpdate}
+              >
+                <Text style={styles.submitBtnText}>Submit Request</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -232,18 +304,18 @@ const styles = StyleSheet.create({
   ratesContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
     backgroundColor: "#F9FAFB",
-    padding: 10,
+    padding: 12,
     borderRadius: 8,
   },
   rateCol: {
-    alignItems: "center",
     flex: 1,
   },
   rateLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: Colors.light.gray,
-    marginBottom: 2,
+    marginBottom: 4,
     textTransform: "uppercase",
   },
   rateValue: {
@@ -266,5 +338,87 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "#9CA3AF",
     marginTop: 4,
+  },
+  editBtn: {
+    backgroundColor: '#E0F2FE',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
+  },
+  editBtnText: {
+    color: '#0284C7',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: '#FFF',
+    width: '100%',
+    borderRadius: 16,
+    padding: 24,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 8,
+    color: '#111827',
+  },
+  modalText: {
+    fontSize: 14,
+    color: '#4B5563',
+    marginBottom: 20,
+    lineHeight: 20,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    marginBottom: 24,
+  },
+  currencyPrefix: {
+    fontSize: 18,
+    color: '#6B7280',
+    marginRight: 8,
+  },
+  priceInput: {
+    flex: 1,
+    fontSize: 18,
+    paddingVertical: 12,
+    color: '#111827',
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  cancelBtn: {
+    backgroundColor: '#F3F4F6',
+  },
+  cancelBtnText: {
+    color: '#4B5563',
+    fontWeight: '600',
+    fontSize: 15,
+  },
+  submitBtn: {
+    backgroundColor: Colors.light.primary,
+  },
+  submitBtnText: {
+    color: '#FFF',
+    fontWeight: '600',
+    fontSize: 15,
   },
 });

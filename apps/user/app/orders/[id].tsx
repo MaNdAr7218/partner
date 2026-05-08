@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, Image } from 'react-native';
 import { AppButton } from '../../components/AppButton';
 import { AppHeader } from '../../components/AppHeader';
 import { ScreenContainer } from '../../components/ScreenContainer';
@@ -106,21 +106,19 @@ export default function OrderDetailsScreen() {
                         <Text style={styles.detailValue}>{timeSlot}</Text>
                     </View>
 
-                    {order.flat_no && (
-                        <View style={styles.detailRow}>
-                            <Ionicons name="home-outline" size={18} color={theme.colors.textSecondary} />
-                            <Text style={styles.detailLabel}>Address</Text>
-                            <Text style={styles.detailValue} numberOfLines={2}>
-                                {[order.flat_no, order.street, order.landmark].filter(Boolean).join(', ')}
-                            </Text>
-                        </View>
-                    )}
+                    <View style={styles.detailRow}>
+                        <Ionicons name="home-outline" size={18} color={theme.colors.textSecondary} />
+                        <Text style={styles.detailLabel}>Address</Text>
+                        <Text style={styles.detailValue} numberOfLines={2}>
+                            {order.address_text || [order.flat_no, order.street, order.landmark].filter(Boolean).join(', ') || 'Address not provided'}
+                        </Text>
+                    </View>
 
                     {/* Scrap Types */}
                     {scrapTypes.length > 0 && (
                         <>
                             <View style={styles.divider} />
-                            <Text style={styles.sectionLabel}>Scrap Types</Text>
+                            <Text style={styles.sectionLabel}>Scrap Categories</Text>
                             <View style={styles.chipRow}>
                                 {scrapTypes.map((type: any, index: number) => (
                                     <Chip
@@ -131,6 +129,19 @@ export default function OrderDetailsScreen() {
                                     />
                                 ))}
                             </View>
+                        </>
+                    )}
+
+                    {/* Uploaded Image */}
+                    {order.image && (
+                        <>
+                            <View style={styles.divider} />
+                            <Text style={styles.sectionLabel}>Uploaded Scrap Photo</Text>
+                            <Image 
+                                source={{ uri: order.image }} 
+                                style={{ width: '100%', height: 200, borderRadius: theme.borderRadius.md, marginTop: theme.spacing.sm }} 
+                                resizeMode="cover" 
+                            />
                         </>
                     )}
                 </View>

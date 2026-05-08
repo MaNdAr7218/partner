@@ -127,16 +127,15 @@ export const orderService = {
       if (orderData.landmark !== undefined) formData.append("landmark", orderData.landmark || "");
 
       // ✅ IMAGES (React Native format)
-      // Support multiple images via 'images' field
-      if (orderData.images && Array.isArray(orderData.images)) {
-        orderData.images.forEach((uri: string, idx: number) => {
-          formData.append("images", {
-            uri,
-            name: `photo_${idx}.jpg`,
-            type: "image/jpeg",
-          } as any);
-        });
+      if (orderData.images && Array.isArray(orderData.images) && orderData.images.length > 0) {
+        // Backend only expects a single 'image' field for now
+        formData.append("image", {
+          uri: orderData.images[0],
+          name: "photo.jpg",
+          type: "image/jpeg",
+        } as any);
       }
+
       // Also support single 'image' field
       if (orderData.image && typeof orderData.image === 'string') {
         formData.append("image", {

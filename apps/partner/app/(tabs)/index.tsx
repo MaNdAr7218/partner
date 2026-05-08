@@ -157,7 +157,7 @@ export default function HomeScreen() {
           <Ionicons name="notifications-outline" size={26} color={Colors.light.text} />
           {unreadCount > 0 && (
             <View style={styles.premiumBadge}>
-              <Text style={styles.premiumBadgeText}>NEW</Text>
+              <Text style={styles.premiumBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
             </View>
           )}
         </TouchableOpacity>
@@ -467,20 +467,19 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -4,
     right: -4,
-    backgroundColor: '#FF3B30',
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 2,
+    backgroundColor: '#EF4444',
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
     borderColor: '#FFF',
-    minWidth: 28,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 2,
   },
   premiumBadgeText: {
     color: '#FFF',
-    fontSize: 7,
-    fontWeight: '900',
-    letterSpacing: 0.3,
+    fontSize: 9,
+    fontWeight: 'bold',
   },
 });

@@ -31,7 +31,7 @@ export const SplashAnimation = () => {
                     resizeMode="contain"
                 />
                 <Text style={styles.brand}>KABADI MAN</Text>
-                <Text style={styles.tagline}>YOUR TRUSTED SCRAP PARTNER</Text>
+                <Text style={styles.tagline}>USER APP</Text>
             </Animated.View>
         </View>
     );

@@ -48,7 +48,7 @@ export default function LoginScreen() {
                     resizeMode="contain"
                 />
                 <Text style={styles.brandTitle}>KABADI MAN</Text>
-                <Text style={styles.tagline}>YOUR TRUSTED SCRAP PARTNER</Text>
+                <Text style={styles.tagline}>USER APP</Text>
             </LinearGradient>
 
             <Animated.View style={[styles.formCard, { opacity: fadeIn }]}>

@@ -288,6 +288,7 @@ def admin_orders(request):
             "admin_approved": order.admin_approved,
             "partner_name": order.assigned_partner.name if order.assigned_partner else None,
             "partner_id": order.assigned_partner.id if order.assigned_partner else None,
+            "image_url": request.build_absolute_uri(order.image.url) if order.image else None,
         })
     return Response(data)
 
@@ -325,8 +326,8 @@ def admin_assign_partner(request, order_id):
         cust_user = User.objects.get(username=order.phone)
         Notification.objects.create(
             user=cust_user,
-            title="Partner Assigned",
-            body=f"Partner {partner.name} has been assigned to your order #{order.order_id}.",
+            title="Congratulations! Pickup Confirmed 🎉",
+            body=f"Partner {partner.name} has been assigned to your order #{order.order_id}. They will arrive at your selected time.",
             notification_type='order_status'
         )
     except: pass

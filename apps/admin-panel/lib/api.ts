@@ -213,8 +213,18 @@ export const pricingAPI = {
   /**
    * PATCH /api/v1/admin/pricing/<id>/
    */
-  updatePricing: async (id: number, pricingData: any) => {
-    const response = await api.patch(`/pricing/${id}/`, pricingData)
+  updatePricing: async (itemId: number, data: any) => {
+    const response = await api.post(`/pricing/${itemId}/`, data)
+    return response.data
+  },
+  
+  getPriceRequests: async () => {
+    const response = await api.get('/pricing/requests/')
+    return response.data
+  },
+  
+  approvePriceRequest: async (requestId: number, action: 'approve' | 'reject') => {
+    const response = await api.post(`/pricing/requests/${requestId}/approve/`, { action })
     return response.data
   },
 }

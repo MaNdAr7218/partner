@@ -1,4 +1,5 @@
 from django.urls import path
+from pricing.views import get_price_requests, approve_price_request
 from .views import (
     dashboard,
     admin_login,
@@ -46,6 +47,8 @@ urlpatterns = [
     # ── Pricing ──────────────────────────────────────────────────────────────
     path('pricing/', admin_pricing, name='admin-pricing'),
     path('pricing/<int:item_id>/', admin_update_pricing, name='admin-update-pricing'),
+    path('pricing/requests/', get_price_requests, name='admin-price-requests'),
+    path('pricing/requests/<int:request_id>/approve/', approve_price_request, name='admin-approve-price-request'),
 
     # ── Customers ────────────────────────────────────────────────────────────
     path('customers/', admin_customers, name='admin-customers'),

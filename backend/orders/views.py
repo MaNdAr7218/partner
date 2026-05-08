@@ -102,9 +102,8 @@ def create_order(request):
     order = Order.objects.create(
         customer=customer,
         address=address_obj,
-        customer_name=data.get("customer_name")
-        or (customer.name if customer else "Unknown"),
-        phone=data.get("phone") or request.user.username,
+        customer_name=(customer.name if customer and customer.name else data.get("customer_name", "Unknown")),
+        phone=request.user.username,
         description=data.get("description", ""),
         image=image,
         pickup_date=data.get("pickup_date"),
@@ -610,9 +609,8 @@ def reject_order(request, order_id):
 
     with transaction.atomic():
         order = Order.objects.select_for_update().get(order_id=order_id)
-        order.status = "pending"
-        order.assigned_partner = None
-        order.assigned_at = None
+        order.status = "cancelled"
+        # We intentionally keep assigned_partner so the partner can see it in their cancelled history
         order.on_the_way_at = None
         order.save()
 
@@ -621,7 +619,7 @@ def reject_order(request, order_id):
         )
 
     return Response(
-        {"message": f"Order {order_id} returned to pending", "status": "pending"}
+        {"message": f"Order {order_id} has been cancelled", "status": "cancelled"}
     )
 
 
@@ -765,6 +763,7 @@ def get_order(request, order_id):
                 "commission": order.commission,
                 "items": items,
                 "scrap_types": [i["scrap_type"] for i in items],
+                "image": request.build_absolute_uri(order.image.url) if order.image and getattr(order.image, "name", None) else None,
             }
         )
     except Exception as e:

@@ -71,3 +71,19 @@ def create_partner_scrap_prices(sender, instance, created, **kwargs):
                 price_min=item.partner_price_min,
                 price_max=item.partner_price_max
             )
+
+class PriceUpdateRequest(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
+    partner = models.ForeignKey('partners.Partner', on_delete=models.CASCADE, related_name='price_requests')
+    scrap_item = models.ForeignKey(ScrapItem, on_delete=models.CASCADE, related_name='price_requests')
+    requested_price = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.partner.name} - {self.scrap_item.name} to ₹{self.requested_price} ({self.status})"
