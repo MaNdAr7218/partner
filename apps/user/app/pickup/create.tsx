@@ -12,8 +12,6 @@ import { theme } from '../../utils/theme';
 // All known names/aliases for supported cities (geocoders return different names)
 const CITY_ALIASES: Record<string, string[]> = {
     'Belagavi': ['belagavi', 'belgaum', 'belgaon', 'belagaum'],
-    'Dharwad':  ['dharwad', 'dharwar'],
-    'Hubli':    ['hubli', 'hubballi', 'hubli-dharwad'],
     'Kolhapur': ['kolhapur', 'kolhāpur'],
 };
 const AVAILABLE_CITIES = Object.keys(CITY_ALIASES);
@@ -47,13 +45,8 @@ export default function CreatePickupScreen() {
     const [selectedDate, setSelectedDate] = useState<Date>(new Date());
     const [showDatePicker, setShowDatePicker] = useState(false);
     
-    // Time slot and Categories state
-    const TIME_SLOTS = ['09:00 AM - 12:00 PM', '12:00 PM - 03:00 PM', '03:00 PM - 06:00 PM', 'Flexible'];
-    const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>('Flexible');
-    const [showTimePicker, setShowTimePicker] = useState(false);
-
-    const SCRAP_CATEGORIES = ['Paper', 'Cardboard', 'Plastic', 'Metal', 'E-Waste', 'Glass', 'Other'];
-    const [selectedScrapTypes, setSelectedScrapTypes] = useState<string[]>([]);
+    // Categories state (Now automated)
+    const [selectedScrapTypes, setSelectedScrapTypes] = useState<string[]>(['Mixed Household']);
 
     const [donationAmount, setDonationAmount] = useState(30);
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
@@ -96,10 +89,11 @@ export default function CreatePickupScreen() {
             );
             if (match) {
                 setSelectedCity(match[0]); // Use canonical name e.g. 'Belagavi'
+                setCityUnavailable(false);
             } else {
                 setSelectedCity(geo?.city || geo?.subregion || detectedCity || 'Unknown City');
+                setCityUnavailable(true);
             }
-            setCityUnavailable(false); // 🔥 ALWAYS AVAILABLE FOR DEMO
 
         } catch (e) { 
             console.error('City detection failed:', e); 
@@ -137,10 +131,10 @@ export default function CreatePickupScreen() {
                 customer_name: parsedUser?.firstName || 'User',
                 phone: parsedUser?.phoneNumber || '',
                 pickup_date: selectedDate.toISOString().split('T')[0],
-                time_slot: selectedTimeSlot,
+                time_slot: 'Flexible (As per partner)',
                 payment_method: paymentMethod,
                 images: images,
-                scrap_types: selectedScrapTypes.length > 0 ? selectedScrapTypes : ['Mixed Household']
+                scrap_types: ['Mixed Household']
             };
             if (selectedAddress) {
                 orderData.street = selectedAddress.address;
@@ -309,55 +303,6 @@ export default function CreatePickupScreen() {
                         </ScrollView>
                     )}
 
-                    {/* ── Time Slot ── */}
-                    <Text style={s.sectionLabel}>Time slot</Text>
-                    <TouchableOpacity style={s.dateFullCard} onPress={() => setShowTimePicker(!showTimePicker)} activeOpacity={0.8}>
-                        <View style={s.dateFullRow}>
-                            <View style={s.dateIconWrap}>
-                                <Ionicons name="time" size={24} color={theme.colors.primary} />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <Text style={s.dateDayName}>Select Time</Text>
-                                <Text style={s.dateFormatted}>{selectedTimeSlot}</Text>
-                            </View>
-                            <View style={s.changeBtn}>
-                                <Ionicons name="swap-horizontal" size={16} color={theme.colors.primary} />
-                                <Text style={s.changeText}>Change</Text>
-                            </View>
-                        </View>
-                    </TouchableOpacity>
-                    {showTimePicker && (
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10, marginBottom: 15 }}>
-                            {TIME_SLOTS.map((slot, idx) => {
-                                const isSelected = selectedTimeSlot === slot;
-                                return (
-                                    <TouchableOpacity key={idx} onPress={() => { setSelectedTimeSlot(slot); setShowTimePicker(false); }} 
-                                        style={[s.pmCard, { flex: 1, minWidth: '45%', margin: 0, paddingVertical: 12 }, isSelected && s.pmCardActive]}>
-                                        <Text style={[s.pmLabel, isSelected && { color: theme.colors.primaryDark, textAlign: 'center' }, !isSelected && { textAlign: 'center' }]}>{slot}</Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </View>
-                    )}
-
-                    {/* ── Scrap Categories ── */}
-                    <Text style={s.sectionLabel}>What are you selling?</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
-                        {SCRAP_CATEGORIES.map((cat, idx) => {
-                            const isSelected = selectedScrapTypes.includes(cat);
-                            return (
-                                <TouchableOpacity key={idx} onPress={() => {
-                                    if (isSelected) {
-                                        setSelectedScrapTypes(prev => prev.filter(c => c !== cat));
-                                    } else {
-                                        setSelectedScrapTypes(prev => [...prev, cat]);
-                                    }
-                                }} style={[s.donateChip, isSelected && s.donateChipActive]}>
-                                    <Text style={[s.donateChipText, isSelected && s.donateChipTextActive]}>{cat}</Text>
-                                </TouchableOpacity>
-                            );
-                        })}
-                    </View>
 
 
                     {/* ── Scrap Images (Mandatory) ── */}

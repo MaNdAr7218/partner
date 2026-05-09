@@ -1,6 +1,4 @@
 {
-    "python.defaultInterpreterPath": "D:\\kabadiman\\backend\\.venv\\Scripts\\python.exe",
-    "python.pythonPath": "D:\\kabadiman\\backend\\.venv\\Scripts\\python.exe",
     "java.compile.nullAnalysis.mode": "automatic",
     "java.configuration.updateBuildConfiguration": "interactive"
 }

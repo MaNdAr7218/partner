@@ -339,19 +339,6 @@ export default function OrderDetails() {
           </Text>
         </View>
 
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Time Slot</Text>
-          <Text style={styles.infoValue}>
-            {orderData.time_slot || "Flexible"}
-          </Text>
-        </View>
-
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Scrap Types</Text>
-          <Text style={styles.infoValue}>
-            {orderData.scrap_types?.join(", ") || "Mixed"}
-          </Text>
-        </View>
 
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Status</Text>

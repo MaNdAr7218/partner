@@ -88,6 +88,16 @@ export default function AddressesScreen() {
     const handleSave = async () => {
         const fullAddress = gpsAddress || [flatNo, street, landmark, city, pincode].filter(Boolean).join(', ');
         if (!fullAddress || fullAddress.length < 5) { Alert.alert('Incomplete', 'Please enter a valid address.'); return; }
+
+        const validCities = ['belagavi', 'belgaum', 'kolhapur'];
+        const lowerCity = city.toLowerCase().trim();
+        const isSupported = validCities.some(v => lowerCity.includes(v));
+
+        if (!isSupported) {
+            Alert.alert('Sorry', "We don't operate in this city yet. We currently serve Belagavi and Kolhapur.");
+            return;
+        }
+
         setSaving(true);
         try {
             if (editingId) {

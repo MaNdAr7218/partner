@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { authStorage } from '../services/authStorage';
 
-export type SupportedCity = 'Belagavi' | 'Kolhapur' | 'Dharwad' | 'Bangalore';
+export type SupportedCity = 'Belagavi' | 'Kolhapur';
 export type SupportedLanguage = 'en' | 'hi' | 'kn' | 'mr';
 
 interface UserProfile {
