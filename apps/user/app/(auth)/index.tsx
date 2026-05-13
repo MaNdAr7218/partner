@@ -3,10 +3,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Animated, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Animated, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { AppButton } from '../../components/AppButton';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { useAppStore } from '../../store';
+import { sendOtp } from '../../services/authService';
 import { theme } from '../../utils/theme';
 
 export default function LoginScreen() {
@@ -15,21 +16,39 @@ export default function LoginScreen() {
     const { setUser } = useAppStore();
     const [phone, setPhone] = useState('');
     const [error, setError] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
     const fadeIn = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
         Animated.timing(fadeIn, { toValue: 1, duration: 500, useNativeDriver: true }).start();
     }, [fadeIn]);
 
-    const handleLogin = () => {
+    const handleLogin = async () => {
         const cleaned = phone.replace(/\D/g, '');
         if (cleaned.length !== 10) {
             setError('Enter a valid 10-digit mobile number');
             return;
         }
         setError('');
-        setUser({ phoneNumber: cleaned, name: '', completionPercentage: 20 });
-        router.push('/(auth)/otp');
+        setIsLoading(true);
+
+        try {
+            // Call the backend to send OTP via MSG91 (or dev fallback)
+            const res = await sendOtp(cleaned);
+
+            if (!res.success) {
+                setError(res.error || 'Failed to send OTP');
+                return;
+            }
+
+            // Save phone to store and navigate to OTP screen
+            setUser({ phoneNumber: cleaned, name: '', completionPercentage: 20 });
+            router.push('/(auth)/otp');
+        } catch (err) {
+            setError('Something went wrong. Please try again.');
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     return (
@@ -68,6 +87,7 @@ export default function LoginScreen() {
                         value={phone}
                         onChangeText={(text) => { setPhone(text); setError(''); }}
                         placeholderTextColor={theme.colors.textTertiary}
+                        editable={!isLoading}
                     />
                 </View>
 
@@ -79,12 +99,17 @@ export default function LoginScreen() {
                 )}
 
                 <AppButton
-                    title="GET OTP →"
+                    title={isLoading ? "Sending OTP..." : "GET OTP →"}
                     onPress={handleLogin}
                     size="lg"
                     fullWidth
                     style={styles.cta}
+                    disabled={isLoading}
                 />
+
+                {isLoading && (
+                    <ActivityIndicator size="small" color={theme.colors.primary} style={{ marginTop: 12 }} />
+                )}
             </Animated.View>
         </ScreenContainer>
     );

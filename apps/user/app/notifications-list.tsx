@@ -62,7 +62,7 @@ export default function NotificationsListScreen() {
             >
                 <View style={[styles.iconBox, { backgroundColor: item.is_read ? '#F3F4F6' : theme.colors.primaryLight }]}>
                     <Ionicons 
-                        name={item.title.includes('Assigned') ? 'truck-outline' : 'notifications-outline'} 
+                        name={item.title.includes('Assigned') ? 'car-outline' : 'notifications-outline'} 
                         size={24} 
                         color={item.is_read ? '#9CA3AF' : theme.colors.primary} 
                     />

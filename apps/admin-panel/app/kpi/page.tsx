@@ -366,7 +366,7 @@ export default function KPIDashboardPage() {
       </div>
 
       {/* Charts */}
-      {(activeGroup === 'All' || activeGroup === 'Operations' || activeGroup === 'Revenue') && (
+      {(activeGroup === 'All' || activeGroup === 'Operations' || activeGroup === 'Revenue' || activeGroup === 'Partners') && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white rounded-xl border shadow-sm p-6">
             <h3 className="text-base font-bold text-gray-900 mb-4">Weekly Order Volume</h3>

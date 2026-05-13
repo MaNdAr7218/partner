@@ -1,18 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { AppButton } from '../../components/AppButton';
 import { AppHeader } from '../../components/AppHeader';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { useAppStore } from '../../store';
 import { theme } from '../../utils/theme';
+import { maskPhoneNumber, verifyOtp, resendOtp } from '../../services/authService';
 import { authStorage } from '../../services/authStorage';
-import { getBaseUrl } from '../../services/baseUrl';
 
 const OTP_LENGTH = 4;
-const BASE_URL = getBaseUrl();
-
+const RESEND_COOLDOWN = 30; // seconds
 
 export default function OTPScreen() {
     const router = useRouter();
@@ -20,6 +19,8 @@ export default function OTPScreen() {
     const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
     const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    const [resendTimer, setResendTimer] = useState(RESEND_COOLDOWN);
+    const [isResending, setIsResending] = useState(false);
     const refs = useRef<(TextInput | null)[]>([]);
     const fadeIn = useRef(new Animated.Value(0)).current;
 
@@ -27,6 +28,15 @@ export default function OTPScreen() {
         Animated.timing(fadeIn, { toValue: 1, duration: 500, useNativeDriver: true }).start();
         setTimeout(() => refs.current[0]?.focus(), 300);
     }, [fadeIn]);
+
+    // Countdown timer for resend
+    useEffect(() => {
+        if (resendTimer <= 0) return;
+        const interval = setInterval(() => {
+            setResendTimer((prev) => prev - 1);
+        }, 1000);
+        return () => clearInterval(interval);
+    }, [resendTimer]);
 
     const handleChange = (text: string, index: number) => {
         const digit = text.replace(/\D/g, '').slice(-1);
@@ -59,44 +69,51 @@ export default function OTPScreen() {
         setError('');
 
         try {
-            console.log("Sending OTP verification request for phone:", user?.phoneNumber);
-            const payload = { phone: user?.phoneNumber, otp: code, role: 'customer' };
-            console.log("Payload:", payload);
-            
-            const res = await fetch(`${BASE_URL}/api/auth/verify-otp/`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-            const data = await res.json();
-            
-            console.log("OTP verification response status:", res.status);
-            console.log("OTP verification response data:", data);
+            const res = await verifyOtp(user?.phoneNumber || '', code, 'customer');
 
-            if (res.ok && data.access_token) {
-                console.log("Verification successful. Saving tokens...");
-                await authStorage.setTokens(data.access_token, data.refresh_token);
-                setUser({
-                    phoneNumber: user?.phoneNumber || '',
-                    name: data.name || user?.name || '',
-                    completionPercentage: data.is_profile_complete ? 100 : 30,
-                    isProfileComplete: data.is_profile_complete || false,
-                });
-
-                // Navigate directly to Home screen (no onboarding)
-                console.log("Navigating to Home screen.");
-                router.replace('/(tabs)/home');
-            } else {
-                console.warn("Verification failed:", data.error || 'Invalid OTP');
-                setError(data.error || 'Invalid OTP. Try 1234');
+            if (!res.success) {
+                setError(res.error || 'Invalid OTP');
+                return;
             }
+
+            console.log("Verification successful. Saving tokens...");
+            setUser({
+                phoneNumber: user?.phoneNumber || '',
+                name: res.name || user?.name || '',
+                completionPercentage: res.is_profile_complete ? 100 : 30,
+                isProfileComplete: res.is_profile_complete || false,
+            });
+
+            // Navigate directly to Home screen
+            console.log("Navigating to Home screen.");
+            router.replace('/(tabs)/home');
         } catch (err) {
-            console.error("Network or parsing error during OTP verification:", err);
+            console.error("Error during OTP verification:", err);
             setError('Network error verifying OTP');
         } finally {
             setIsLoading(false);
         }
     };
+
+    const handleResendOtp = useCallback(async () => {
+        if (resendTimer > 0 || isResending) return;
+        
+        setIsResending(true);
+        setError('');
+
+        try {
+            const res = await resendOtp(user?.phoneNumber || '');
+            if (res.success) {
+                setResendTimer(RESEND_COOLDOWN); // Reset countdown
+            } else {
+                setError(res.error || 'Failed to resend OTP');
+            }
+        } catch (err) {
+            setError('Failed to resend OTP');
+        } finally {
+            setIsResending(false);
+        }
+    }, [resendTimer, isResending, user?.phoneNumber]);
 
     return (
         <>
@@ -104,7 +121,7 @@ export default function OTPScreen() {
             <ScreenContainer scrollable={false} contentContainerStyle={styles.container}>
                 <Animated.View style={[styles.content, { opacity: fadeIn }]}>
                     <Text style={styles.title}>We sent a code to</Text>
-                    <Text style={styles.phone}>+91 {user?.phoneNumber || ''}</Text>
+                    <Text style={styles.phone}>+91 {maskPhoneNumber(user?.phoneNumber || '')}</Text>
 
                     <View style={styles.otpRow}>
                         {otp.map((digit, index) => (
@@ -144,15 +161,20 @@ export default function OTPScreen() {
                         disabled={isLoading}
                     />
 
-                    <TouchableOpacity style={styles.resendRow}>
+                    <TouchableOpacity 
+                        style={styles.resendRow} 
+                        onPress={handleResendOtp}
+                        disabled={resendTimer > 0 || isResending}
+                    >
                         <Text style={styles.resendText}>Didn't receive? </Text>
-                        <Text style={styles.resendLink}>Resend OTP</Text>
+                        {resendTimer > 0 ? (
+                            <Text style={styles.resendTimerText}>Resend in {resendTimer}s</Text>
+                        ) : (
+                            <Text style={[styles.resendLink, isResending && { opacity: 0.5 }]}>
+                                {isResending ? 'Sending...' : 'Resend OTP'}
+                            </Text>
+                        )}
                     </TouchableOpacity>
-
-                    <View style={styles.hintBox}>
-                        <Ionicons name="information-circle" size={16} color={theme.colors.primary} />
-                        <Text style={styles.hintText}>Demo PIN: 1234</Text>
-                    </View>
                 </Animated.View>
             </ScreenContainer>
         </>
@@ -230,18 +252,9 @@ const styles = StyleSheet.create({
         color: theme.colors.primary,
         fontWeight: '700',
     },
-    hintBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        paddingHorizontal: theme.layout.cardPadding,
-        paddingVertical: theme.spacing.sm,
-        borderRadius: theme.borderRadius.md,
-        backgroundColor: theme.colors.primaryLight,
-    },
-    hintText: {
+    resendTimerText: {
         fontSize: theme.typography.sizes.sm,
-        color: theme.colors.primaryDark,
+        color: theme.colors.textTertiary,
         fontWeight: '600',
     },
 });

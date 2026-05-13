@@ -73,6 +73,7 @@ export default function GodownDetailsScreen() {
       
       // Final submission to change status to pending
       const finalFormData = new FormData();
+      finalFormData.append("status", "pending"); // Prevents empty FormData crash in React Native fetch
       await partnerService.submitDocs(finalFormData);
 
       if (Platform.OS === 'web') {

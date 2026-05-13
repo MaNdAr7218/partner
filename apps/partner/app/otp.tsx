@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, TextInput, TouchableOpacity, View, ScrollView } from 'react-native';
-import { verifyOtp } from '../services/authService';
+import { verifyOtp, resendOtp, maskPhoneNumber } from '../services/authService';
 import { getBaseUrl } from '../services/baseUrl';
 
 const OTP_LENGTH = 4;
+const RESEND_COOLDOWN = 30; // seconds
 
 export default function VerifyOtp() {
     const router = useRouter();
@@ -13,6 +14,8 @@ export default function VerifyOtp() {
     const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
     const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    const [resendTimer, setResendTimer] = useState(RESEND_COOLDOWN);
+    const [isResending, setIsResending] = useState(false);
     const refs = useRef<(TextInput | null)[]>([]);
     const fadeIn = useRef(new Animated.Value(0)).current;
 
@@ -20,6 +23,15 @@ export default function VerifyOtp() {
         Animated.timing(fadeIn, { toValue: 1, duration: 500, useNativeDriver: true }).start();
         setTimeout(() => refs.current[0]?.focus(), 300);
     }, [fadeIn]);
+
+    // Countdown timer for resend
+    useEffect(() => {
+        if (resendTimer <= 0) return;
+        const interval = setInterval(() => {
+            setResendTimer((prev) => prev - 1);
+        }, 1000);
+        return () => clearInterval(interval);
+    }, [resendTimer]);
 
     const handleChange = (text: string, index: number) => {
         const digit = text.replace(/\D/g, '').slice(-1);
@@ -98,6 +110,26 @@ export default function VerifyOtp() {
         }
     };
 
+    const handleResendOtp = useCallback(async () => {
+        if (resendTimer > 0 || isResending || !phone) return;
+
+        setIsResending(true);
+        setError('');
+
+        try {
+            const res = await resendOtp(phone as string);
+            if (res.success) {
+                setResendTimer(RESEND_COOLDOWN); // Reset countdown
+            } else {
+                setError(res.error || 'Failed to resend OTP');
+            }
+        } catch (err) {
+            setError('Failed to resend OTP');
+        } finally {
+            setIsResending(false);
+        }
+    }, [resendTimer, isResending, phone]);
+
     return (
         <ScrollView style={styles.container} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} bounces={false}>
             <View style={styles.header}>
@@ -111,7 +143,7 @@ export default function VerifyOtp() {
             <View style={styles.innerContainer}>
                 <Animated.View style={[styles.content, { opacity: fadeIn }]}>
                     <Text style={styles.title}>We sent a code to</Text>
-                    <Text style={styles.phone}>+91 {phone}</Text>
+                    <Text style={styles.phone}>+91 {maskPhoneNumber(phone as string || '')}</Text>
 
                     <View style={styles.otpRow}>
                         {otp.map((digit, index) => (
@@ -151,15 +183,20 @@ export default function VerifyOtp() {
                         {!isLoading && <Ionicons name="checkmark-circle" size={20} color="#fff" style={{ marginLeft: 8 }} />}
                     </TouchableOpacity>
 
-                    <TouchableOpacity style={styles.resendRow}>
+                    <TouchableOpacity 
+                        style={styles.resendRow} 
+                        onPress={handleResendOtp}
+                        disabled={resendTimer > 0 || isResending}
+                    >
                         <Text style={styles.resendText}>Didn't receive? </Text>
-                        <Text style={styles.resendLink}>Resend OTP</Text>
+                        {resendTimer > 0 ? (
+                            <Text style={styles.resendTimerText}>Resend in {resendTimer}s</Text>
+                        ) : (
+                            <Text style={[styles.resendLink, isResending && { opacity: 0.5 }]}>
+                                {isResending ? 'Sending...' : 'Resend OTP'}
+                            </Text>
+                        )}
                     </TouchableOpacity>
-
-                    <View style={styles.hintBox}>
-                        <Ionicons name="information-circle" size={16} color="#10b981" />
-                        <Text style={styles.hintText}>Demo PIN: 1234</Text>
-                    </View>
                 </Animated.View>
             </View>
         </ScrollView>
@@ -286,19 +323,9 @@ const styles = StyleSheet.create({
         color: '#10b981',
         fontWeight: '700',
     },
-    hintBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        borderRadius: 8,
-        backgroundColor: '#ecfdf5',
-    },
-    hintText: {
+    resendTimerText: {
         fontSize: 14,
-        color: '#047857',
+        color: '#9ca3af',
         fontWeight: '600',
     },
 });
-

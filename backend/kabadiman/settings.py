@@ -13,6 +13,9 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 from pathlib import Path
 from datetime import timedelta  
 import os
+from dotenv import load_dotenv
+
+load_dotenv(os.path.join(Path(__file__).resolve().parent.parent, '.env'))
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -124,9 +127,9 @@ WSGI_APPLICATION = 'kabadiman.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'kabadiman_new',
+        'NAME': 'kabadiman_db',
         'USER': 'postgres',
-        'PASSWORD': 'admin',
+        'PASSWORD': '542107',
         'HOST': '127.0.0.1',
         'PORT': '5432',
     }
@@ -169,3 +172,10 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+
+# ============================================
+# MSG91 OTP Configuration
+# ============================================
+# Paste your keys in backend/.env file
+MSG91_AUTH_KEY = os.getenv('MSG91_AUTH_KEY', '')
+MSG91_TEMPLATE_ID = os.getenv('MSG91_TEMPLATE_ID', '')
